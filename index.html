@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="也吃工作台">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#f6f7f4">
+  <meta name="description" content="纯本地、无广告的个人生活工作台">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" href="./icon-192.png">
+  <title>也吃工作台</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- 左侧竖排功能切换 -->
+  <aside class="rail" id="rail">
+    <button class="rail-brand" id="railBrand" aria-label="总览">
+      <span class="brand-mark">台</span>
+    </button>
+    <nav class="rail-nav" id="railNav"></nav>
+    <button class="rail-setting" id="railSetting" aria-label="设置">
+      <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.01a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z"/></svg>
+    </button>
+  </aside>
+
+  <!-- 右侧内容区 -->
+  <main class="stage" id="stage">
+    <div class="stage-inner" id="stageContent"></div>
+  </main>
+</div>
+
+<!-- 记录表单弹层（存款/花销） -->
+<div class="overlay" id="formOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="formTitle">记一笔</h2>
+      <button class="icon-btn close" id="formClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <form id="recordForm" class="record-form">
+      <input type="hidden" id="fId">
+      <div class="field">
+        <label>归属 <span class="req">*</span></label>
+        <div class="segmented" id="fOwnerSeg">
+          <button type="button" class="seg active" data-value="personal">个人</button>
+          <button type="button" class="seg" data-value="family">家庭</button>
+        </div>
+        <input type="hidden" id="fOwner" value="personal">
+      </div>
+      <div class="field">
+        <label for="fCategory"><span id="fCategoryLabel">类别</span></label>
+        <select id="fCategory"><option value="">请选择</option></select>
+      </div>
+      <button type="button" class="renew-btn" id="renewBtn" hidden>🔄 到期续存 · 一键拆分本金</button>
+      <div class="field" id="goldPriceField" hidden>
+        <label for="fGoldPrice">黄金金价 <span class="unit">元/克</span> <span class="unit" id="goldPriceHint"></span></label>
+        <input type="number" id="fGoldPrice" inputmode="decimal" step="0.01" min="0" placeholder="按金价自动算金额">
+      </div>
+      <div class="field">
+        <label for="fAmount"><span id="fAmountLabel">金额</span> <span class="req">*</span> <span class="unit" id="fAmountUnit">元</span></label>
+        <input type="number" id="fAmount" inputmode="decimal" step="0.01" min="0" placeholder="0.00" required>
+        <div class="gold-auto-hint" id="goldAutoHint" hidden>金额 = 克数 × 金价，自动计算，无需手填</div>
+      </div>
+      <div id="dynamicFields"></div>
+      <div class="field">
+        <label for="fNote">备注</label>
+        <textarea id="fNote" rows="2" placeholder="可选"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn danger" id="deleteBtn" hidden>删除</button>
+        <button type="button" class="btn ghost" id="cancelBtn">取消</button>
+        <button type="submit" class="btn solid" id="saveBtn">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 身材模块表单弹层 -->
+<div class="overlay" id="bodyFormOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="bodyFormTitle">添加</h2>
+      <button class="icon-btn close" id="bodyFormClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="record-form" id="bodyFormContent"></div>
+  </div>
+</div>
+
+<!-- 类别筛选弹层 -->
+<div class="overlay" id="catOverlay" hidden>
+  <div class="sheet sheet-sm" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2>按类别筛选</h2>
+      <button class="icon-btn close" id="catClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="cat-grid" id="catGrid"></div>
+  </div>
+</div>
+
+<!-- 年月日滚轮选择弹层 -->
+<div class="overlay" id="dateWheelOverlay" hidden>
+  <div class="sheet sheet-sm" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2>选择日期</h2><button class="icon-btn close" id="dwClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="date-wheel" id="dateWheelBody"></div>
+    <div class="dw-actions">
+      <button class="btn ghost" id="dwClear">清空</button>
+      <button class="btn solid" id="dwConfirm">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 类别管理弹层 -->
+<div class="overlay" id="catManagerOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="catMgrTitle">管理类别</h2>
+      <button class="icon-btn close" id="catMgrClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="record-form">
+      <div class="cat-list" id="catMgrList"></div>
+      <div class="cat-add-row">
+        <input type="text" id="catMgrInput" placeholder="输入新类别名称" maxlength="20">
+        <button class="btn solid" id="catMgrAdd">＋ 添加</button>
+      </div>
+      <p class="cat-mgr-tip">提示：已有记录的类别无法删除，请先改到别的类别。重命名会同步更新已有记录。</p>
+    </div>
+  </div>
+</div>
+
+<!-- 设置弹层 -->
+<div class="overlay" id="settingsOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2>设置</h2>
+      <button class="icon-btn close" id="settingsClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="settings-body">
+      <div class="settings-group">
+        <div class="group-title">数据管理</div>
+        <button class="setting-item" id="setExportAll"><span>导出全部数据（Excel 多表）</span><svg viewBox="0 0 24 24" class="chev"><path d="M9 18l6-6-6-6"/></svg></button>
+        <button class="setting-item" id="setImportAll"><span>从 Excel 导入全部</span><svg viewBox="0 0 24 24" class="chev"><path d="M9 18l6-6-6-6"/></svg></button>
+        <button class="setting-item" id="setDemoAll"><span>加载示例数据（当前页）</span><svg viewBox="0 0 24 24" class="chev"><path d="M9 18l6-6-6-6"/></svg></button>
+        <button class="setting-item danger-text" id="setClearCur"><span>清空当前页数据</span><svg viewBox="0 0 24 24" class="chev"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
+      <div class="settings-group" id="goldSettingsGroup">
+        <div class="group-title">黄金金价</div>
+        <div class="setting-item" style="justify-content:space-between;gap:10px;cursor:default">
+          <span style="font-size:12.5px;color:var(--ink-2)">当前金价（元/克）</span>
+          <span style="display:flex;align-items:center;gap:6px">
+            <input type="number" id="setGoldPrice" step="0.01" min="0" placeholder="如 780" style="width:96px;height:36px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:var(--bg);font-size:14px;outline:none">
+            <button class="text-btn" id="setGoldPriceSave" style="margin:0;padding:6px 12px">保存</button>
+          </span>
+        </div>
+        <div class="privacy-note" style="margin-top:6px">
+          <p>录入「实体黄金」时只需填<strong>克数</strong>，金额会按此金价自动算出。金价会随记录一起保存，历史记录仍按当时金价显示。</p>
+        </div>
+      </div>
+      <div class="settings-group">
+        <div class="group-title">隐私与说明</div>
+        <div class="privacy-note">
+          <p>所有数据只保存在<strong>本机浏览器</strong>，不上传任何服务器，没有账号、没有广告、没有追踪。</p>
+          <p>清除浏览器数据或换手机会丢失，请<strong>定期导出 Excel 备份</strong>。</p>
+        </div>
+      </div>
+      <div class="app-version">也吃工作台 · v4.0 · 纯本地运行</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
+
+<script src="./xlsx.full.min.js"></script>
+<script src="./tesseract.min.js"></script>
+<script src="./body.js"></script>
+<script src="./coach.js"></script>
+<script src="./fortune.js"></script>
+<script src="./checkin.js"></script>
+<script src="./wish.js"></script>
+<script src="./monthly.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
