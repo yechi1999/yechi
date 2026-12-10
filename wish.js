@@ -50,8 +50,8 @@ function render(){
         <div class="wish-item">
           <span class="wi-icon">${catOf(x.cat).icon}</span>
           <span class="wi-main"><b class="${x.done?'done':''}">${esc(x.text)}</b><span class="wi-date">${esc(x.date||'')}</span></span>
-          <span class="wi-status ${x.done?'done':''}">${x.done?'✓ 已完成':'⟳ 进行中'}</span>
-          <button class="wi-more" data-wish-toggle="${x.id}" aria-label="切换完成">⋯</button>
+          <span class="wi-status ${x.done?'done':''}" data-wish-toggle="${x.id}" title="点击切换完成状态">${x.done?'✓ 已完成':'⟳ 进行中'}</span>
+          <button class="wi-more" data-wish-edit="${x.id}" aria-label="编辑或删除" title="编辑 / 删除">⋯</button>
         </div>`).join(''):'<div class="wish-empty">这里还空空的，添加一个愿望吧 ✨</div>'}
     </div>
   `;
