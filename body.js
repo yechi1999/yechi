@@ -6,8 +6,8 @@ let state = { month:curMonth(), selDay:new Date().getDate(), slot:'morning', exV
 let currentContainer = null;
 
 function loadBody(){
-  const empty = { weights:[], exercise:[], measure:[], periodStarts:[] };
-  try{ const d = JSON.parse(localStorage.getItem(BK)); return d ? Object.assign(empty,d) : empty; }
+  const empty = { weights:[], exercise:[], measure:[], periodStarts:[], profile:{height:'',gender:''} };
+  try{ const d = JSON.parse(localStorage.getItem(BK)); const r = d ? Object.assign(empty,d) : empty; if(!r.profile) r.profile={height:'',gender:''}; return r; }
   catch(e){ return Object.assign({},empty); }
 }
 function saveBody(){ localStorage.setItem(BK, JSON.stringify(D)); }
@@ -149,6 +149,10 @@ function viewExerciseBoard(){
       <button data-exview="month" class="${state.exView==='month'?'active':''}">月</button>
     </div>
     <div class="ex-banner"><span>燃起来了！</span><span class="ex-banner-emoji">🏃‍♀️</span></div>
+    <div class="ex-tools">
+      <button class="ex-tool" data-act="profile"><span>📐</span> 身高性别</button>
+      <button class="ex-tool" data-act="batchOcr"><span>📥</span> 批量识别</button>
+    </div>
     <div class="ex-stats">
       <div class="ex-stat"><span class="ex-stat-ico days">↻</span><b>${activeDays}</b> 天</div>
       <div class="ex-stat"><span class="ex-stat-ico mins">◷</span><b>${num(totalMin)}</b> 分钟</div>
@@ -331,6 +335,8 @@ function handleAct(act){
     case 'addMeasure': openMeasureForm(state.chartType); break;
     case 'addEx': openExForm(null, state.month+'-'+String(state.selDay).padStart(2,'0')); break;
     case 'periodToday': markPeriodStart(todayStr()); break;
+    case 'profile': openProfileForm(); break;
+    case 'batchOcr': openBatchOcr(); break;
   }
 }
 
@@ -492,6 +498,255 @@ function parseExerciseText(text,topText){
   else if(out.duration!=null&&out.kcal!=null) out.done=true;
   return out;
 }
+/* ---------- 身高/性别 基础资料（供 AI 教练分析） ---------- */
+function openProfileForm(){
+  const p = D.profile || {height:'',gender:''};
+  openSheet('身体基础资料', `
+    <div class="field"><label>身高（cm）</label><input type="number" inputmode="decimal" id="pfHeight" value="${esc(p.height||'')}" placeholder="如：160"></div>
+    <div class="field"><label>性别</label><div class="segmented" id="pfGender">
+      <button type="button" class="seg ${p.gender==='female'?'active':''}" data-v="female">女</button>
+      <button type="button" class="seg ${p.gender==='male'?'active':''}" data-v="male">男</button>
+    </div><input type="hidden" id="pfGenderVal" value="${esc(p.gender||'')}"></div>
+    <div class="profile-note">💡 身高和性别只用于本地 AI 教练分析（估算基础代谢、BMI 等），不会上传。</div>
+    <div class="form-actions"><button type="button" class="btn ghost" data-close>取消</button><button type="button" class="btn solid" id="pfSave">保存</button></div>
+  `);
+  document.querySelectorAll('#pfGender .seg').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('#pfGender .seg').forEach(x=>x.classList.toggle('active',x===b));
+    $('pfGenderVal').value=b.dataset.v;
+  }));
+  bindFormClose();
+  $('pfSave').addEventListener('click',()=>{
+    D.profile = { height: v('pfHeight'), gender: $('pfGenderVal').value };
+    saveBody(); closeSheet(); refresh(); toast('基础资料已保存');
+  });
+}
+
+/* ---------- 批量识别：一次上传多天运动列表截图 ---------- */
+let batchWorkerPromise = null;
+async function getOcrWorker(setStatus){
+  if(typeof Tesseract==='undefined') throw new Error('识别引擎未加载');
+  if(!batchWorkerPromise){
+    batchWorkerPromise = Tesseract.createWorker('chi_sim+eng', 1, {
+      logger:m=>{ if(m.status==='recognizing text' && setStatus) setStatus('🔍 识别中 '+Math.round(m.progress*100)+'%…'); }
+    }).then(w=>w);
+  }
+  return batchWorkerPromise;
+}
+/* 运动列表截图增强：放大 + 灰度二值化（白底黑字） */
+function prepareListImage(imgUrl){
+  return new Promise((resolve,reject)=>{
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const W=img.naturalWidth||img.width, H=img.naturalHeight||img.height;
+        const scale=Math.min(2.5, 2000/W);
+        const cv=document.createElement('canvas'); cv.width=Math.round(W*scale); cv.height=Math.round(H*scale);
+        const c=cv.getContext('2d'); c.drawImage(img,0,0,cv.width,cv.height);
+        ocrEnhanceBright(c,cv.width,cv.height);
+        resolve(cv.toDataURL('image/png'));
+      }catch(e){ reject(e); }
+    };
+    img.onerror=()=>reject(new Error('图片加载失败'));
+    img.src=imgUrl;
+  });
+}
+function openBatchOcr(){
+  openSheet('📥 批量识别运动', `
+    <div class="batch-tip">上传运动列表截图（如「所有运动」月视图），自动识别每一条的运动方式、卡路里、时长和日期，一次性导入多天。</div>
+    <div class="ocr-box">
+      <button type="button" class="ocr-btn" id="boBtn">📷 上传运动列表截图</button>
+      <div class="ocr-status" id="boStatus" hidden></div>
+      <img id="boPreview" class="ocr-preview" hidden>
+    </div>
+    <input type="file" id="boFile" accept="image/*" hidden>
+    <div id="boPreviewList" class="bo-list" hidden></div>
+    <div class="form-actions"><button type="button" class="btn ghost" data-close>取消</button><button type="button" class="btn solid" id="boImport" hidden>确认导入</button></div>
+  `);
+  bindFormClose();
+  $('boBtn').addEventListener('click',()=>$('boFile').click());
+  $('boFile').addEventListener('change',e=>{
+    const file=e.target.files[0]; if(!file) return;
+    const reader=new FileReader();
+    reader.onload=async ev=>{
+      const url=ev.target.result;
+      const img=$('boPreview'); img.src=url; img.hidden=false;
+      await runBatchOcr(url);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function runBatchOcr(imgUrl){
+  const st=$('boStatus'); st.hidden=false;
+  try{
+    st.textContent='🔍 正在处理图片…（首次需加载识别引擎）';
+    const worker=await getOcrWorker(msg=>{ if($('boStatus')) $('boStatus').textContent=msg; });
+    st.textContent='🔍 正在增强图片…';
+    const enhanced=await prepareListImage(imgUrl);
+    let text='';
+    try{
+      await worker.setParameters({tessedit_pageseg_mode:'6'});
+      const {data:d}=await worker.recognize(enhanced); text=(d&&d.text)||'';
+    }catch(e){}
+    if(!text.trim()){
+      try{
+        await worker.setParameters({tessedit_pageseg_mode:'11'});
+        const {data:d}=await worker.recognize(enhanced); text=(d&&d.text)||'';
+      }catch(e){}
+    }
+    const rows=parseBatchRows(text);
+    st.dataset.raw=text.slice(0,600);
+    if(!rows.length){ st.textContent='⚠️ 未能识别出运动记录，请换一张更清晰的截图'; $('boImport').hidden=true; return; }
+    renderBatchRows(rows);
+    st.textContent='✅ 识别到 '+rows.length+' 条，请核对后导入（可修改/删除）';
+    $('boImport').hidden=false;
+  }catch(err){
+    st.textContent='识别失败，请重试（'+String(err.message||err).slice(0,40)+'）';
+  }
+}
+
+/* 解析运动列表文本 -> 多条记录。
+   兼容两种 OCR 排版：
+   A) 同一行含 日期+卡路里+时长（如 "混合有氧 319千卡 49分12秒 11/30"）
+   B) 项目/日期一行、卡路里+时长在下一行（如 "…11/30" 换行 "319F#, 49512)"）
+   真实 OCR 常把"千卡"读成 F# / +，"49分12秒"连写成 49512。 */
+function parseBatchRows(text){
+  const rows=[];
+  const kw=['混合有氧','有氧运动','椭圆机','跳绳','骑行','跑步','快走','爬楼梯','瑜伽','力量训练','游泳','动感单车','拉伸','无氧','热身','燃脂','高强度间歇','HIIT','徒步','爬山','划船机'];
+  const lines=String(text||'').split(/\n/).map(s=>s.trim()).filter(Boolean);
+  let year=new Date().getFullYear();
+  const ym=String(text).match(/(20\d{2})\s*[年\/\-]\s*(\d{1,2})/);
+  if(ym) year=+ym[1];
+  // 页面顶部月份（如"11月"）——用于修正被 OCR 漏掉前导 1 的日期（1/26 实为 11/26）
+  let pageMonth=null;
+  const pm=String(text).match(/(?:^|\n)\s*(0?[1-9]|1[0-2])\s*月/);
+  if(pm) pageMonth=+pm[1];
+  const pad=n=>String(n).padStart(2,'0');
+
+  function itemOf(line){
+    let hit=kw.find(k=>line.indexOf(k)>=0);
+    if(hit) return hit;
+    const chars=line.replace(/[^一-龥a-zA-Z]/g,'');
+    let best=null,bestScore=0;
+    for(const k of kw){ let s=0; for(const ch of k){ if(chars.indexOf(ch)>=0) s++; } s=s/k.length; if(s>bestScore){bestScore=s;best=k;} }
+    return bestScore>=0.5?best:null;
+  }
+  // 从一段文字里抽日期（月/日），返回 {date, stripped}；stripped 为去掉日期后的文字
+  function dateOf(line){
+    const full=line.match(/(20\d{2})[\/\-.](\d{1,2})[\/\-月.](\d{1,2})/);
+    if(full) return {date:full[1]+'-'+pad(+full[2])+'-'+pad(+full[3]), stripped:line.replace(full[0],' ')};
+    const short=line.match(/(\d{1,2})[\/月\-.](\d{1,2})\s*日?/);
+    if(short){
+      let mo=+short[1]; const da=+short[2];
+      // OCR 常把"11/26"读成"1/26"（丢了前导1）：若页面月以该数字结尾，则补全
+      if(pageMonth && mo!==pageMonth && String(pageMonth).endsWith(String(mo))) mo=pageMonth;
+      if(mo>=1&&mo<=12&&da>=1&&da<=31) return {date:year+'-'+pad(mo)+'-'+pad(da), stripped:line.replace(short[0],' ')};
+    }
+    return {date:'', stripped:line};
+  }
+  // 从数据段抽卡路里与时长。返回 {kcal,duration,seg}
+  function valuesOf(line){
+    let kcal=null,duration=null,seg=line;
+    // 卡路里：显式单位优先
+    let km=line.match(/(\d{1,5})\s*(千卡|大卡|卡路里|kcal|和干卡|和干卡|F#|F\+)/i);
+    if(km){ kcal=+km[1]; }
+    else{
+      // 隐含：行首 2-5 位数字视为卡路里（排除 4位年份）
+      const lead=line.match(/^(\d{2,5})/);
+      if(lead && !/^20\d{2}$/.test(lead[1])) kcal=+lead[1];
+    }
+    // 时长：优先中文 "49分12秒" / "1分29秒"
+    let tm=line.match(/(\d{1,3})\s*分\s*(\d{1,2})?\s*秒?/);
+    if(tm){ duration=Math.max(1,Math.round(+tm[1] + (+tm[2]||0)/60)); }
+    else{
+      // 卡路里之后的数字串：49512 / 3770567 / 39742 -> 取前两位为分
+      let after=km?line.slice(line.indexOf(km[0])+km[0].length):line;
+      const lead=line.match(/^(\d{2,5})/);
+      if(!km&&lead) after=line.slice(lead[0].length);
+      const digits=(after.match(/\d+/g)||[]).join('');
+      if(digits.length>=2){ const mm=+digits.slice(0,2); if(mm>=1&&mm<=59) duration=mm; }
+    }
+    return {kcal,duration};
+  }
+
+  let pendingDate='', pendingItem=null;
+  lines.forEach(line=>{
+    const l=line.replace(/\s+/g,' ');
+    const {date,stripped}=dateOf(l);
+    const {kcal,duration}=valuesOf(stripped);
+    const item=itemOf(l);
+    const hasVal=(kcal!=null)||(duration!=null);
+
+    // 情况A：本行既有日期又有数值 -> 直接成条
+    if(date && hasVal){
+      rows.push({date,item:item||pendingItem||'运动',duration:duration||'',kcal:kcal||''});
+      pendingDate=''; pendingItem=null; return;
+    }
+    // 本行只有日期（可能带项目名）
+    if(date && !hasVal){ pendingDate=date; if(item) pendingItem=item; return; }
+    // 本行只有数值（卡路里/时长），配对 pendingDate
+    if(!date && hasVal && pendingDate){
+      rows.push({date:pendingDate,item:item||pendingItem||'运动',duration:duration||'',kcal:kcal||''});
+      pendingDate=''; pendingItem=null; return;
+    }
+    // 无日期但有项目名（如乱码上一行的标题），暂存项目
+    if(!date && !hasVal && item){ pendingItem=item; }
+  });
+  const seen=new Set();
+  return rows.filter(r=>{ const k=r.date+'|'+r.kcal+'|'+r.duration; if(seen.has(k)) return false; seen.add(k); return true; });
+}
+
+function renderBatchRows(rows){
+  window.__batchRows = rows.map(r=>Object.assign({},r));
+  const box=$('boPreviewList');
+  box.hidden=false;
+  box.innerHTML='<div class="bo-head">识别结果（可修改，取消勾选可排除）</div>'+rows.map((r,i)=>`
+    <div class="bo-row" data-i="${i}">
+      <input type="checkbox" class="bo-chk" checked data-i="${i}" aria-label="导入此条">
+      <div class="bo-fields">
+        <input type="text" class="bo-item" data-i="${i}" value="${esc(r.item)}" placeholder="运动项目">
+        <div class="bo-line">
+          <input type="text" id="boDate_${i}" class="bo-date date-wheel-trigger" data-i="${i}" data-mode="ymd" readonly value="${esc(r.date)}" placeholder="日期">
+          <input type="hidden" id="boDate_${i}_val" value="${esc(r.date)}">
+          <input type="number" class="bo-dur" data-i="${i}" value="${esc(r.duration)}" placeholder="分钟">
+          <input type="number" class="bo-kcal" data-i="${i}" value="${esc(r.kcal)}" placeholder="千卡">
+        </div>
+      </div>
+      <button type="button" class="bo-del" data-i="${i}" aria-label="删除">×</button>
+    </div>`).join('');
+  // 事件
+  box.querySelectorAll('.bo-item,.bo-dur,.bo-kcal').forEach(el=>el.addEventListener('input',()=>{
+    const i=+el.dataset.i;
+    if(el.classList.contains('bo-item')) window.__batchRows[i].item=el.value;
+    else if(el.classList.contains('bo-dur')) window.__batchRows[i].duration=el.value;
+    else window.__batchRows[i].kcal=el.value;
+  }));
+  box.querySelectorAll('.bo-del').forEach(b=>b.addEventListener('click',()=>{
+    const i=+b.dataset.i; window.__batchRows.splice(i,1);
+    // 重新编号 id 后重绘，保证滚轮 id 与索引一致
+    renderBatchRows(window.__batchRows);
+  }));
+  const imp=$('boImport');
+  imp.onclick=()=>{
+    const chks=box.querySelectorAll('.bo-chk');
+    const chosen=[];
+    window.__batchRows.forEach((r,i)=>{
+      if(!chks[i] || !chks[i].checked) return;
+      // 日期以隐藏域（滚轮确认写入）为准
+      const hidden=$(`boDate_${i}_val`);
+      const date=hidden && hidden.value ? hidden.value : r.date;
+      chosen.push({date, item:(box.querySelector(`.bo-item[data-i="${i}"]`)?.value||r.item||'运动'),
+        duration:(box.querySelector(`.bo-dur[data-i="${i}"]`)?.value||''),
+        kcal:(box.querySelector(`.bo-kcal[data-i="${i}"]`)?.value||'')});
+    });
+    if(!chosen.length){ toast('请至少勾选一条'); return; }
+    chosen.forEach(r=>D.exercise.push({id:bid(),date:r.date,item:r.item,duration:String(r.duration),kcal:String(r.kcal),done:true}));
+    saveBody(); closeSheet();
+    if(chosen.length){ state.month=chosen[chosen.length-1].date.slice(0,7); }
+    refresh(); toast('已导入 '+chosen.length+' 条运动记录 ✅');
+  };
+}
+
 function bindUpload(container){
   // 上传入口也放到运动日历卡片顶部（不打开表单也能从相册识别）
   const banner=container.querySelector('.ex-banner');
@@ -629,7 +884,7 @@ function openMeasureForm(type){
 
 /* ==================== 数据与导出 ==================== */
 function getData(){ return JSON.parse(JSON.stringify(D)); }
-function setData(data){ D = Object.assign({weights:[],exercise:[],measure:[],periodStarts:[]}, data||{}); saveBody(); }
+function setData(data){ D = Object.assign({weights:[],exercise:[],measure:[],periodStarts:[],profile:{height:'',gender:''}}, data||{}); if(!D.profile) D.profile={height:'',gender:''}; saveBody(); }
 function getSummary(){
   const w = D.weights.filter(x=>x.morning||x.evening).slice().sort((a,b)=>a.date.localeCompare(b.date));
   const latest = w[w.length-1];
@@ -681,7 +936,7 @@ function demo(){
   ];
   saveBody(); refresh(); toast('示例数据已加载');
 }
-function clearAll(){ if(!confirm('确定清空身材管理的全部数据？建议先导出备份。')) return; D={weights:[],exercise:[],measure:[],periodStarts:[]}; saveBody(); refresh(); toast('已清空'); }
+function clearAll(){ if(!confirm('确定清空身材管理的全部数据？建议先导出备份。')) return; const profile=D.profile||{height:'',gender:''}; D={weights:[],exercise:[],measure:[],periodStarts:[],profile}; saveBody(); refresh(); toast('已清空'); }
 
 window.BodyModule = { renderFitness, getSummary, getPeriodSummary, exportRows, setData, getData, demo, clearAll };
 })();

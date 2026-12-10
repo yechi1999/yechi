@@ -10,6 +10,8 @@ function analyze(D){
   const w=(D.weights||[]).filter(x=>num(x.morning)||num(x.evening)).slice().sort((a,b)=>a.date.localeCompare(b.date));
   const ex=(D.exercise||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
   const ms=(D.measure||[]).slice().sort((a,b)=>a.month.localeCompare(b.month));
+  const profile=D.profile||{};
+  const height=num(profile.height), gender=profile.gender;
 
   // ---- 体重分析 ----
   let wText='还没有体重记录，先从今天称一次开始吧 📏';
@@ -39,6 +41,34 @@ function analyze(D){
     const lastW=num(w[0].morning)||num(w[0].evening);
     wText=`已记录 ${lastW}kg，再坚持记录几天，教练就能帮你分析趋势啦。`;
     tips.push('建议每天固定早晨空腹称重，数据更稳定、更有参考价值。');
+  }
+
+  // ---- 身高/性别：BMI 与基础代谢（Mifflin-St Jeor） ----
+  let bodyText='';
+  let latestKg=null;
+  if(w.length) latestKg=num(w[w.length-1].morning)||num(w[w.length-1].evening);
+  if(height && latestKg){
+    const hM=height/100;
+    const bmi=+(latestKg/(hM*hM)).toFixed(1);
+    let cat, catTip;
+    if(bmi<18.5){ cat='偏瘦'; catTip='BMI 偏低，建议保证营养摄入，适当增加力量训练增肌。'; }
+    else if(bmi<24){ cat='正常'; catTip='BMI 在正常范围，保持当前状态就很好。'; }
+    else if(bmi<28){ cat='偏胖'; catTip='BMI 略高，建议控制精制碳水、增加有氧运动。'; }
+    else { cat='偏高'; catTip='BMI 偏高，建议循序渐进减重，必要时咨询医生或营养师。'; }
+    bodyText=`身高 ${height}cm、体重 ${latestKg}kg，BMI ${bmi}（${cat}）。`;
+    tips.push(catTip);
+    if(gender){
+      // 基础代谢：男 = 10W+6.25H-5A+5；女 = 10W+6.25H-5A-161；年龄未知按 25 岁估算
+      const age=25;
+      const bmr=Math.round(10*latestKg + 6.25*height - 5*age + (gender==='male'?5:-161));
+      const tdee=Math.round(bmr*1.375); // 轻中度活动系数
+      bodyText+=` 估算基础代谢约 ${bmr} 千卡/天，日常总消耗约 ${tdee} 千卡。`;
+      tips.push(`按${gender==='male'?'男性':'女性'}基础代谢估算，日常摄入建议接近 ${tdee} 千卡；减脂可在此基础上适度减少 300~500 千卡。`);
+    }
+  } else if(height && !latestKg){
+    bodyText='已记录身高 '+height+'cm，称一次体重后教练就能帮你算 BMI 和基础代谢。';
+  } else if(latestKg && !height){
+    bodyText='在运动页点「身高性别」补充身高，教练可进一步分析 BMI 与基础代谢。';
   }
 
   // ---- 运动分析 ----
@@ -76,7 +106,7 @@ function analyze(D){
   plans.push('作息建议：尽量 23 点前入睡，每天饮水 1500-2000ml，久坐每小时起身活动 3 分钟。');
   if(wText.indexOf('偏快')>=0) plans.push('特别提醒：减重偏快时把有氧降到每周 2 次，优先保证营养和睡眠。');
 
-  return {wText,exText,mText,tips:tips.slice(0,4),plans};
+  return {wText,exText,mText,bodyText,tips:tips.slice(0,5),plans};
 }
 
 function coachCard(D){
@@ -87,6 +117,7 @@ function coachCard(D){
     <div class="coach-inner">
       <div class="coach-summary">
         <div class="cs-line"><span>⚖️</span><p>${a.wText}</p></div>
+        ${a.bodyText?`<div class="cs-line"><span>📐</span><p>${a.bodyText}</p></div>`:''}
         <div class="cs-line"><span>🏃</span><p>${a.exText}</p></div>
         <div class="cs-line"><span>📏</span><p>${a.mText}</p></div>
       </div>
