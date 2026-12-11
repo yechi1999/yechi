@@ -1,19 +1,36 @@
-const CACHE = 'savings-workbench-v24';
+const CACHE = 'savings-workbench-v25';
 const ASSETS = [
   './','./index.html','./style.css','./app.js','./xlsx.full.min.js','./manifest.json',
   './body.js','./fortune.js','./checkin.js','./wish.js','./coach.js','./monthly.js',
   './tesseract.min.js','./icon-192.png','./icon-512.png'
 ];
+
 self.addEventListener('install', e=>{
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS).catch(()=>{})));
 });
+
 self.addEventListener('activate', e=>{
-  e.waitUntil(caches.keys().then(keys=>Promise.all(
-    keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))
-  )));
-  self.clients.claim();
+  e.waitUntil((async()=>{
+    const keys=await caches.keys();
+    // 是否存在旧版本缓存（判断是否升级）
+    const hadOld=keys.some(k=>k!==CACHE && k.indexOf('savings-workbench')===0);
+    await Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)));
+    await self.clients.claim();
+    // 升级场景：强制刷新已打开的页面，让旧缓存的页面拿到最新代码
+    if(hadOld){
+      try{
+        const list=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+        list.forEach(c=>c.navigate && c.navigate(c.url));
+      }catch(err){}
+    }
+  })());
 });
+
+self.addEventListener('message', e=>{
+  if(e.data && e.data.type==='SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('fetch', e=>{
   if(e.request.method!=='GET') return;
   const url=new URL(e.request.url);
