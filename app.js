@@ -652,6 +652,25 @@ $('railBrand').addEventListener('click',()=>go('home'));
 
 $('setExportAll').addEventListener('click',()=>{ $('settingsOverlay').hidden=true; exportAll(); });
 $('setImportAll').addEventListener('click',()=>{ $('settingsOverlay').hidden=true; $('fileInput').click(); });
+$('setCheckUpdate').addEventListener('click',async()=>{
+  const btn=$('setCheckUpdate');
+  const span=btn.querySelector('span');
+  if(!('serviceWorker' in navigator)){ toast('当前浏览器不支持自动更新'); return; }
+  span.textContent='🔍 正在检查更新…'; btn.disabled=true;
+  try{
+    const reg=window.__swReg || await navigator.serviceWorker.getRegistration();
+    if(reg) await reg.update();
+    // 清除所有旧缓存，确保下次加载拿到最新文件
+    const keys=await caches.keys();
+    await Promise.all(keys.filter(k=>k.indexOf('savings-workbench')!==0).map(k=>caches.delete(k)));
+    toast('已检查更新，正在重新加载…');
+    $('settingsOverlay').hidden=true;
+    setTimeout(()=>location.reload(true),600);
+  }catch(e){
+    span.textContent='检查更新 / 立即刷新到最新版'; btn.disabled=false;
+    toast('检查失败，请检查网络后重试');
+  }
+});
 $('setDemoAll').addEventListener('click',()=>{
   $('settingsOverlay').hidden=true;
   if(view==='savings'||view==='expense'){ loadDemo(); if(view==='savings'&&window.MonthlyModule) window.MonthlyModule.demo(); render(); toast('示例数据已加载'); }
@@ -761,6 +780,37 @@ function loadDemo(){
 }
 
 /* ==================== PWA & 启动 ==================== */
-if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+// 记录是否由新 SW 接管导致刷新，避免死循环
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
+      window.__swReg=reg;
+      // 打开时主动检查一次更新（主屏幕 PWA 不会自动频繁检查）
+      reg.update().catch(()=>{});
+      // 新版本下载完成后，让等待中的 SW 立即激活
+      reg.addEventListener('updatefound',()=>{
+        const nw=reg.installing;
+        if(!nw) return;
+        nw.addEventListener('statechange',()=>{
+          if(nw.state==='installed' && navigator.serviceWorker.controller){
+            nw.postMessage({type:'SKIP_WAITING'});
+          }
+        });
+      });
+    }).catch(()=>{});
+    // 新 SW 接管页面后自动刷新一次，加载最新代码
+    let reloaded=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(reloaded) return;
+      reloaded=true;
+      if(!sessionStorage.getItem('swJustReloaded')){
+        sessionStorage.setItem('swJustReloaded','1');
+        setTimeout(()=>location.reload(),300);
+      }
+    });
+    // 本次若是刷新而来，清除标记（下次更新仍可刷新）
+    setTimeout(()=>sessionStorage.removeItem('swJustReloaded'),5000);
+  });
+}
 buildNav();
 render();
