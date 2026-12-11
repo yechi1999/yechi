@@ -2,7 +2,7 @@
 (function(){
 const BK = 'body_workbench_v1';
 let D = loadBody();
-let state = { month:curMonth(), selDay:new Date().getDate(), slot:'morning', exView:'month', measureView:'chart', chartType:'waist' };
+let state = { month:curMonth(), weightMonth:curMonth(), selDay:new Date().getDate(), slot:'morning', exView:'month', measureView:'chart', chartType:'waist' };
 let currentContainer = null;
 
 function loadBody(){
@@ -179,7 +179,7 @@ function exCell(d, date, list, isToday){
 
 /* ============ 模块二：体重月历 ============ */
 function viewWeight(){
-  const ym = state.month, days = daysInMonth(ym), slot = state.slot;
+  const ym = state.weightMonth, days = daysInMonth(ym), slot = state.slot;
   const wmap = {}; D.weights.filter(w=>w.date.startsWith(ym)).forEach(w=>wmap[w.date]=w);
   const allDates = Object.keys(wmap).sort();
   const diffMap = {};
@@ -219,6 +219,12 @@ function viewWeight(){
   <section class="fit-block" id="blockWeight">
     <div class="fit-head">
       <div class="fit-title"><span class="fit-emoji">⚖️</span> 体重打卡</div>
+      <div class="month-nav">
+        <button data-act="wPrev" aria-label="上个月"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button class="m-label wmonth-pick date-wheel-trigger" id="wMonthPick" data-mode="ym" title="点击滚动选择年月">${monthLabel(ym)}</button>
+        <input type="hidden" id="wMonthPick_val" value="${ym}">
+        <button data-act="wNext" aria-label="下个月"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
     </div>
     ${periodCardHtml()}
     <div class="wslot-bar">
@@ -332,6 +338,8 @@ function handleAct(act){
   switch(act){
     case 'mPrev': state.month=shiftMonth(state.month,-1); refresh(); break;
     case 'mNext': state.month=shiftMonth(state.month,1); refresh(); break;
+    case 'wPrev': state.weightMonth=shiftMonth(state.weightMonth,-1); refresh(); break;
+    case 'wNext': state.weightMonth=shiftMonth(state.weightMonth,1); refresh(); break;
     case 'addMeasure': openMeasureForm(state.chartType); break;
     case 'addEx': openExForm(null, state.month+'-'+String(state.selDay).padStart(2,'0')); break;
     case 'periodToday': markPeriodStart(todayStr()); break;
@@ -1007,6 +1015,15 @@ function demo(){
   saveBody(); refresh(); toast('示例数据已加载');
 }
 function clearAll(){ if(!confirm('确定清空身材管理的全部数据？建议先导出备份。')) return; const profile=D.profile||{height:'',gender:''}; D={weights:[],exercise:[],measure:[],periodStarts:[],profile}; saveBody(); refresh(); toast('已清空'); }
+
+/* 体重打卡年月滚轮：确认后即时更新体重月历（不影响运动日历） */
+document.addEventListener('wbwheelchange', e=>{
+  const d = e.detail||{};
+  if(d.fieldId==='wMonthPick' && d.mode==='ym' && d.value){
+    state.weightMonth = d.value;
+    refresh();
+  }
+});
 
 window.BodyModule = { renderFitness, getSummary, getPeriodSummary, exportRows, setData, getData, demo, clearAll };
 })();
