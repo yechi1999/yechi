@@ -1011,3 +1011,11 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 .month-nav .wmonth-pick{background:transparent;border:0;outline:none;cursor:pointer;color:var(--ink);white-space:nowrap;min-width:96px;line-height:1.2;padding:0}
 .month-nav .wmonth-pick:active{color:var(--brand)}
 .wmonth-pick::after{content:' ▾';font-size:10px;color:var(--ink-3)}
+
+/* ============ v7 日历「今天」高亮标记 ============ */
+/* 体重月历：今天用品牌色实框 + 数字圆底强调 */
+.wcell.today{box-shadow:inset 0 0 0 2px var(--brand) !important}
+.wcell.today .wc-num{background:var(--brand);color:#fff;font-weight:800}
+/* 运动日历：今天用品牌色实框 + 数字圆底强调 */
+.ex-cell.today{box-shadow:inset 0 0 0 2px var(--brand) !important}
+.ex-cell.today .ex-dnum{background:var(--brand);color:#fff;font-weight:800;border-radius:10px;min-width:20px;text-align:center}
