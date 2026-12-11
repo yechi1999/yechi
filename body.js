@@ -583,7 +583,7 @@ async function runBatchOcr(imgUrl){
     const worker=await getOcrWorker(msg=>{ if($('boStatus')) $('boStatus').textContent=msg; });
     st.textContent='🔍 正在增强图片…';
     const enhanced=await prepareListImage(imgUrl);
-    let text='';
+    let text='', rawText='';
     try{
       await worker.setParameters({tessedit_pageseg_mode:'6'});
       const {data:d}=await worker.recognize(enhanced); text=(d&&d.text)||'';
@@ -594,8 +594,13 @@ async function runBatchOcr(imgUrl){
         const {data:d}=await worker.recognize(enhanced); text=(d&&d.text)||'';
       }catch(e){}
     }
-    const rows=parseBatchRows(text);
-    st.dataset.raw=text.slice(0,600);
+    // 再识别一次原图：日期往往比增强图更完整（如 11/26 不被读成 1/26）
+    try{
+      await worker.setParameters({tessedit_pageseg_mode:'6'});
+      const {data:d}=await worker.recognize(imgUrl); rawText=(d&&d.text)||'';
+    }catch(e){}
+    const rows=parseBatchRows(text, rawText);
+    st.dataset.raw=(text+'\n---原图---\n'+rawText).slice(0,800);
     if(!rows.length){ st.textContent='⚠️ 未能识别出运动记录，请换一张更清晰的截图'; $('boImport').hidden=true; return; }
     renderBatchRows(rows);
     st.textContent='✅ 识别到 '+rows.length+' 条，请核对后导入（可修改/删除）';
@@ -610,92 +615,152 @@ async function runBatchOcr(imgUrl){
    A) 同一行含 日期+卡路里+时长（如 "混合有氧 319千卡 49分12秒 11/30"）
    B) 项目/日期一行、卡路里+时长在下一行（如 "…11/30" 换行 "319F#, 49512)"）
    真实 OCR 常把"千卡"读成 F# / +，"49分12秒"连写成 49512。 */
-function parseBatchRows(text){
+function parseBatchRows(text, text2){
   const rows=[];
   const kw=['混合有氧','有氧运动','椭圆机','跳绳','骑行','跑步','快走','爬楼梯','瑜伽','力量训练','游泳','动感单车','拉伸','无氧','热身','燃脂','高强度间歇','HIIT','徒步','爬山','划船机'];
-  const lines=String(text||'').split(/\n/).map(s=>s.trim()).filter(Boolean);
-  let year=new Date().getFullYear();
-  const ym=String(text).match(/(20\d{2})\s*[年\/\-]\s*(\d{1,2})/);
-  if(ym) year=+ym[1];
-  // 页面顶部月份（如"11月"）——用于修正被 OCR 漏掉前导 1 的日期（1/26 实为 11/26）
-  let pageMonth=null;
-  const pm=String(text).match(/(?:^|\n)\s*(0?[1-9]|1[0-2])\s*月/);
-  if(pm) pageMonth=+pm[1];
   const pad=n=>String(n).padStart(2,'0');
+  const compact=s=>String(s||'').replace(/\s+/g,'');
+
+  // 汇总两段文本（增强图 + 原图），提高识别覆盖率；原文优先提供更完整日期
+  const sources=[String(text||'')];
+  if(text2 && String(text2).trim() && String(text2).trim()!==String(text||'').trim()) sources.push(String(text2));
+  const allText=sources.join('\n');
+
+  // 年份与页面月份
+  let year=new Date().getFullYear();
+  const ymFull=allText.match(/(20\d{2})\s*[年\/\-]\s*(\d{1,2})/);
+  if(ymFull) year=+ymFull[1];
+  let pageMonth=null;
+  const pmFull=allText.match(/20\d{2}\s*年\s*(\d{1,2})\s*月/);
+  if(pmFull) pageMonth=+pmFull[1]>=1&&+pmFull[1]<=12?+pmFull[1]:null;
+  if(pageMonth==null){
+    const pmAny=allText.match(/(0?[1-9]|1[0-2])\s*月/);
+    if(pmAny) pageMonth=+pmAny[1];
+  }
+  // 从已识别日期里取众数月份作为兜底
+  const monthVotes={};
+  (allText.match(/(?:^|[^\d])(0?[1-9]|1[0-2])[\/.\-](0?[1-9]|[12]\d|3[01])(?!\d)/g)||[]).forEach(s=>{
+    const m=s.match(/(0?[1-9]|1[0-2])[\/.\-]/); if(m){const n=+m[1];monthVotes[n]=(monthVotes[n]||0)+1;}
+  });
+  if(pageMonth==null){
+    const best=Object.keys(monthVotes).sort((a,b)=>monthVotes[b]-monthVotes[a])[0];
+    if(best) pageMonth=+best;
+  }
+
+  function dateOf(line){
+    const c=compact(line);
+    const full=c.match(/(20\d{2})[\/\-年.](\d{1,2})[\/\-月.](\d{1,2})日?/);
+    if(full){
+      const mo=+full[2], da=+full[3];
+      if(mo>=1&&mo<=12&&da>=1&&da<=31) return full[1]+'-'+pad(mo)+'-'+pad(da);
+    }
+    const short=c.match(/(^|[^\d])(\d{1,2})[\/月\-](\d{1,2})(?!\d)/);
+    if(short){
+      let mo=+short[2], da=+short[3];
+      if(mo>=1&&mo<=12&&da>=1&&da<=31){
+        // OCR 常把"11/26"读成"1/26"（丢前导1）
+        if(pageMonth && mo!==pageMonth && String(pageMonth).endsWith(String(mo))) mo=pageMonth;
+        return year+'-'+pad(mo)+'-'+pad(da);
+      }
+    }
+    return '';
+  }
 
   function itemOf(line){
-    let hit=kw.find(k=>line.indexOf(k)>=0);
+    const c=compact(line);
+    let hit=kw.find(k=>c.indexOf(k)>=0);
     if(hit) return hit;
-    const chars=line.replace(/[^一-龥a-zA-Z]/g,'');
+    const chars=c.replace(/[^一-龥a-zA-Z]/g,'');
+    if(!chars) return null;
     let best=null,bestScore=0;
-    for(const k of kw){ let s=0; for(const ch of k){ if(chars.indexOf(ch)>=0) s++; } s=s/k.length; if(s>bestScore){bestScore=s;best=k;} }
+    for(const k of kw){ let s=0; for(const ch of k){ if(chars.indexOf(ch)>=0) s++; } s/=k.length; if(s>bestScore){bestScore=s;best=k;} }
     return bestScore>=0.5?best:null;
   }
-  // 从一段文字里抽日期（月/日），返回 {date, stripped}；stripped 为去掉日期后的文字
-  function dateOf(line){
-    const full=line.match(/(20\d{2})[\/\-.](\d{1,2})[\/\-月.](\d{1,2})/);
-    if(full) return {date:full[1]+'-'+pad(+full[2])+'-'+pad(+full[3]), stripped:line.replace(full[0],' ')};
-    const short=line.match(/(\d{1,2})[\/月\-.](\d{1,2})\s*日?/);
-    if(short){
-      let mo=+short[1]; const da=+short[2];
-      // OCR 常把"11/26"读成"1/26"（丢了前导1）：若页面月以该数字结尾，则补全
-      if(pageMonth && mo!==pageMonth && String(pageMonth).endsWith(String(mo))) mo=pageMonth;
-      if(mo>=1&&mo<=12&&da>=1&&da<=31) return {date:year+'-'+pad(mo)+'-'+pad(da), stripped:line.replace(short[0],' ')};
-    }
-    return {date:'', stripped:line};
-  }
-  // 从数据段抽卡路里与时长。返回 {kcal,duration,seg}
-  function valuesOf(line){
-    let kcal=null,duration=null,seg=line;
-    // 卡路里：显式单位优先
-    let km=line.match(/(\d{1,5})\s*(千卡|大卡|卡路里|kcal|和干卡|和干卡|F#|F\+)/i);
-    if(km){ kcal=+km[1]; }
-    else{
-      // 隐含：行首 2-5 位数字视为卡路里（排除 4位年份）
-      const lead=line.match(/^(\d{2,5})/);
-      if(lead && !/^20\d{2}$/.test(lead[1])) kcal=+lead[1];
-    }
-    // 时长：优先中文 "49分12秒" / "1分29秒"
-    let tm=line.match(/(\d{1,3})\s*分\s*(\d{1,2})?\s*秒?/);
-    if(tm){ duration=Math.max(1,Math.round(+tm[1] + (+tm[2]||0)/60)); }
-    else{
-      // 卡路里之后的数字串：49512 / 3770567 / 39742 -> 取前两位为分
-      let after=km?line.slice(line.indexOf(km[0])+km[0].length):line;
-      const lead=line.match(/^(\d{2,5})/);
-      if(!km&&lead) after=line.slice(lead[0].length);
-      const digits=(after.match(/\d+/g)||[]).join('');
+
+  // 从"数值行"抽取卡路里与时长。OCR 常见：千卡→F#/FF/Fk/+，X分Y秒连写成 49512 / 1929%
+  function valueOf(line){
+    const c=compact(line);
+    // 必须含卡路里或时间单位特征，避免把状态栏时间 23:10 / 标题 2026年11月 当数值
+    if(!/(千卡|大卡|卡路里|kcal|干卡|分|秒|F|#|\+|%)/i.test(c)) return null;
+    // 卡路里数字：优先行首；同行格式(项目在前)则从"数字+单位"处取
+    let lead=c.match(/^(\d{1,5})/);
+    if(!lead) lead=c.match(/(\d{1,5})(?:千卡|大卡|卡路里|kcal|干卡|和干卡|F|#|\+)/i);
+    if(!lead) return null;
+    const kcal=+lead[1];
+    if(kcal<1||kcal>5000) return null;
+    let duration=null;
+    const tm=c.match(/(\d{1,3})分/);
+    if(tm){
+      const sm=c.match(/分(\d{1,2})秒/);
+      duration=Math.max(1,Math.round(+tm[1]+(sm?+sm[1]/60:0)));
+    }else{
+      const rest=c.slice(lead[1].length);
+      const digits=(rest.match(/\d+/g)||[]).join('');
       if(digits.length>=2){ const mm=+digits.slice(0,2); if(mm>=1&&mm<=59) duration=mm; }
     }
+    if(duration==null) return null;
     return {kcal,duration};
   }
 
-  let pendingDate='', pendingItem=null;
-  lines.forEach(line=>{
-    const l=line.replace(/\s+/g,' ');
-    const {date,stripped}=dateOf(l);
-    const {kcal,duration}=valuesOf(stripped);
-    const item=itemOf(l);
-    const hasVal=(kcal!=null)||(duration!=null);
-
-    // 情况A：本行既有日期又有数值 -> 直接成条
-    if(date && hasVal){
-      rows.push({date,item:item||pendingItem||'运动',duration:duration||'',kcal:kcal||''});
-      pendingDate=''; pendingItem=null; return;
-    }
-    // 本行只有日期（可能带项目名）
-    if(date && !hasVal){ pendingDate=date; if(item) pendingItem=item; return; }
-    // 本行只有数值（卡路里/时长），配对 pendingDate
-    if(!date && hasVal && pendingDate){
-      rows.push({date:pendingDate,item:item||pendingItem||'运动',duration:duration||'',kcal:kcal||''});
-      pendingDate=''; pendingItem=null; return;
-    }
-    // 无日期但有项目名（如乱码上一行的标题），暂存项目
-    if(!date && !hasVal && item){ pendingItem=item; }
+  // 逐行扫描：日期锚点 + 数值配对，项目名乱码不影响成条
+  let lastDate='', lastItem=null;
+  const pushRow=(date,item,kcal,duration)=>{
+    if(!date && allText && /[\/月]/.test(allText)) date=''; // 保留空日期供滚轮补填
+    rows.push({date,item:item||lastItem||'运动',duration:duration||'',kcal:kcal||''});
+    lastDate=''; lastItem=null;
+  };
+  sources.forEach((src,si)=>{
+    String(src).split(/\n/).map(s=>s.trim()).filter(Boolean).forEach(line=>{
+      const d=dateOf(line);
+      const val=valueOf(line);
+      const item=itemOf(line);
+      const c=compact(line);
+      // 纯日期行（含项目名）
+      if(d && !val){ lastDate=d; if(item) lastItem=item; return; }
+      // 纯数值行：配对最近日期
+      if(!d && val){
+        rows.push({date:lastDate,item:item||lastItem||'运动',duration:val.duration||'',kcal:val.kcal||''});
+        lastDate=''; lastItem=null; return;
+      }
+      // 同行既含日期又含数值
+      if(d && val){
+        rows.push({date:d,item:item||lastItem||'运动',duration:val.duration||'',kcal:val.kcal||''});
+        lastDate=''; lastItem=null; return;
+      }
+      // 只有项目名：暂存给下一条
+      if(!d && !val && item){ lastItem=item; return; }
+      // 疑似项目/日期行但日期没读出（OCR乱码），清空锚点避免串到上一条
+      if(/[>》]/.test(c) && !d){ lastDate=''; if(item) lastItem=item; }
+    });
   });
-  const seen=new Set();
-  return rows.filter(r=>{ const k=r.date+'|'+r.kcal+'|'+r.duration; if(seen.has(k)) return false; seen.add(k); return true; });
-}
 
+  // 合并重复：卡路里是每条记录最稳定的唯一标识（时长常有±1误差、日期可能漏读）。
+  // 同卡路里时：有日期的优先于空日期；不同日期则确认为两条（可能两天同消耗）。
+  const byKcal={};
+  rows.forEach(r=>{ const k=String(r.kcal||'_'); (byKcal[k]=byKcal[k]||[]).push(r); });
+  const merged=[];
+  Object.keys(byKcal).forEach(k=>{
+    const g=byKcal[k];
+    const withDate=g.filter(r=>r.date);
+    const pool=withDate.length?withDate:g;
+    const seenDate=new Set();
+    pool.forEach(r=>{
+      if(seenDate.has(r.date)) return;
+      seenDate.add(r.date); merged.push(r);
+    });
+  });
+  // 按日期倒序排列，与原列表视觉顺序一致
+  merged.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const result=merged.filter(r=>r.date||r.kcal||r.duration);
+  // 项目名众数回填：同一批列表通常都是同一运动，OCR 把项目读成乱码的行据此补全
+  const itemCount={};
+  result.forEach(r=>{ if(r.item&&r.item!=='运动') itemCount[r.item]=(itemCount[r.item]||0)+1; });
+  const dominant=Object.keys(itemCount).sort((a,b)=>itemCount[b]-itemCount[a])[0];
+  if(dominant && itemCount[dominant]>=result.length*0.6){
+    result.forEach(r=>{ if(!r.item||r.item==='运动') r.item=dominant; });
+  }
+  return result;
+}
 function renderBatchRows(rows){
   window.__batchRows = rows.map(r=>Object.assign({},r));
   const box=$('boPreviewList');
