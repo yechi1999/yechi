@@ -58,7 +58,8 @@ function defaultIcon(){ return '<svg viewBox="0 0 24 24"><path d="M3 7h18v12a2 2
 /* 导航项 */
 const NAV = [
   {id:'home', name:'总览', icon:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10M9 20v-6h6v6"/></svg>'},
-  {id:'checkin', name:'打卡', icon:'<svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4M4 5h16v14H4z"/></svg>'},
+  {id:'habit', name:'习惯', icon:'<svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4M4 5h16v14H4z"/></svg>'},
+  {id:'todo', name:'待办', icon:'<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>'},
   {id:'wish', name:'愿望', icon:'<svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>'},
   {id:'savings', name:'存款', icon:'<svg viewBox="0 0 24 24"><path d="M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM3 7l2-3h14l2 3M9 13h6"/></svg>'},
   {id:'expense', name:'花销', icon:'<svg viewBox="0 0 24 24"><path d="M12 3v18M8 7h7a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h7"/></svg>'},
@@ -184,9 +185,13 @@ function go(v){
 function render(){
   const stage = $('stageContent');
   if(view==='home'){ stage.innerHTML = viewHome(); bindHome(); }
-  else if(view==='checkin'){
-    stage.innerHTML='<div id="checkinPanel"></div>';
-    if(window.CheckinModule) window.CheckinModule.renderInto($('checkinPanel'));
+  else if(view==='habit'){
+    stage.innerHTML='<div id="habitPanel"></div>';
+    if(window.HabitModule) window.HabitModule.renderInto($('habitPanel'));
+  }
+  else if(view==='todo'){
+    stage.innerHTML='<div id="todoPanel"></div>';
+    if(window.TodoModule) window.TodoModule.renderInto($('todoPanel'));
   }
   else if(view==='wish'){
     stage.innerHTML='<div id="wishPanel"></div>';
@@ -215,7 +220,8 @@ function viewHome(){
   const monthExp = expense.filter(r=>(r.date||'').startsWith(todayStr().slice(0,7))).reduce((s,r)=>s+(+r.amount||0),0);
   const bs = window.BodyModule ? window.BodyModule.getSummary() : {latestWeight:'—',exDays:0,measure:null};
   const period = window.BodyModule ? window.BodyModule.getPeriodSummary() : null;
-  const ck = window.CheckinModule ? window.CheckinModule.getSummary() : {total:0,projects:0};
+  const hb = window.HabitModule ? window.HabitModule.getSummary() : {total:0,projects:0};
+  const td = window.TodoModule ? window.TodoModule.getSummary() : {total:0,projects:0};
   const wish = window.WishModule ? window.WishModule.getSummary() : {total:0,done:0};
   const vis = moneyVisible();
   const M=v=>vis?fmt(v):'¥••••••';
@@ -238,9 +244,9 @@ function viewHome(){
     <div class="quote-bar" id="quoteBar"><span class="qb-emoji">🍊</span><span class="qb-text" id="quoteText">${QUOTES[quoteIdx]}</span><button class="qb-btn" id="quoteNext">换一句</button></div>
 
     <div class="home-stats">
-      <div class="hs-item green" data-go="checkin"><b>${ck.total}</b><span>今日打卡</span></div>
+      <div class="hs-item green" data-go="habit"><b>${hb.projects}</b><span>习惯打卡</span></div>
       <div class="hs-item blue" data-go="wish"><b>${wish.total}</b><span>心愿清单</span></div>
-      <div class="hs-item yellow" data-go="checkin"><b>${ck.projects?Math.round(ck.total/(ck.projects*30)*100):0}%</b><span>打卡进度</span></div>
+      <div class="hs-item yellow" data-go="todo"><b>${td.projects}</b><span>待办事项</span></div>
     </div>
 
     ${window.FortuneModule?window.FortuneModule.cardHtml():''}
@@ -264,7 +270,7 @@ function viewHome(){
       <div class="ov-card"><div class="oc-top">${CAT_ICON['买菜']||defaultIcon()} 本月花销</div><div class="oc-val">${M(monthExp)}</div><div class="oc-hint">共 ${expense.filter(r=>(r.date||'').startsWith(todayStr().slice(0,7))).length} 笔</div></div>
       <div class="ov-card"><div class="oc-top">${CAT_ICON['养老金']||defaultIcon()} 最新体重</div><div class="oc-val">${bs.latestWeight}<small> kg</small></div><div class="oc-hint">${bs.latestDate?bs.latestDate+' 记录':'暂无记录'}</div></div>
       <div class="ov-card"><div class="oc-top">${CAT_ICON['交通']||defaultIcon()} 本月消耗</div><div class="oc-val">${num(bs.exKcal||0)}<small> 千卡</small></div><div class="oc-hint">运动 ${bs.exDays} 天</div></div>
-      <div class="ov-card" data-go="wish"><div class="oc-top">${NAV[2].icon} 已完成心愿</div><div class="oc-val">${wish.done}<small> / ${wish.total} 个</small></div><div class="oc-hint">慢慢实现就好 ✨</div></div>
+      <div class="ov-card" data-go="wish"><div class="oc-top">${NAV.find(n=>n.id==='wish').icon} 已完成心愿</div><div class="oc-val">${wish.done}<small> / ${wish.total} 个</small></div><div class="oc-hint">慢慢实现就好 ✨</div></div>
     </div>
   `;
 }
@@ -486,7 +492,7 @@ function openDateWheel(fieldId, mode){
   renderWheel();
   $('dateWheelOverlay').hidden=false;
 }
-window.openDateWheel=openDateWheel; /* 供 body/checkin/wish 等模块调用 */
+window.openDateWheel=openDateWheel; /* 供 body/habit/wish 等模块调用 */
 function renderWheel(){
   const yNow=new Date().getFullYear();
   const years=Array.from({length:41},(_,i)=>yNow-30+i);
@@ -675,7 +681,8 @@ $('setDemoAll').addEventListener('click',()=>{
   $('settingsOverlay').hidden=true;
   if(view==='savings'||view==='expense'){ loadDemo(); if(view==='savings'&&window.MonthlyModule) window.MonthlyModule.demo(); render(); toast('示例数据已加载'); }
   else if(view==='fitness' && window.BodyModule){ window.BodyModule.demo(); }
-  else if(view==='checkin' && window.CheckinModule){ window.CheckinModule.demo(); }
+  else if(view==='habit' && window.HabitModule){ window.HabitModule.demo(); }
+  else if(view==='todo' && window.TodoModule){ window.TodoModule.demo(); }
   else if(view==='wish' && window.WishModule){ window.WishModule.demo(); }
   else toast('请到具体台账页加载示例');
 });
@@ -687,7 +694,8 @@ $('setClearCur').addEventListener('click',()=>{
     if(view==='savings'&&window.MonthlyModule) window.MonthlyModule.clearAll();
     render(); toast('已清空');
   } else if(view==='fitness' && window.BodyModule){ window.BodyModule.clearAll(); }
-  else if(view==='checkin' && window.CheckinModule){ window.CheckinModule.clearAll(); }
+  else if(view==='habit' && window.HabitModule){ window.HabitModule.clearAll(); }
+  else if(view==='todo' && window.TodoModule){ window.TodoModule.clearAll(); }
   else if(view==='wish' && window.WishModule){ window.WishModule.clearAll(); }
   else toast('总览页无需清空');
 });
@@ -705,8 +713,9 @@ function exportAll(){
   if(window.BodyModule) window.BodyModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
   // 每月实存
   if(window.MonthlyModule) window.MonthlyModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
-  // 打卡
-  if(window.CheckinModule) window.CheckinModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
+  // 习惯 / 待办
+  if(window.HabitModule) window.HabitModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
+  if(window.TodoModule) window.TodoModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
   // 愿望清单
   if(window.WishModule) window.WishModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
   XLSX.writeFile(wb,'我的工作台_'+todayStr()+'.xlsx');
@@ -741,8 +750,9 @@ $('fileInput').addEventListener('change',e=>{
       }
       // 每月实存
       if(window.MonthlyModule) window.MonthlyModule.importFromRows(wb);
-      // 打卡
-      if(window.CheckinModule) window.CheckinModule.importFromRows(wb);
+      // 习惯 / 待办
+      if(window.HabitModule && wb.Sheets['习惯打卡']) window.HabitModule.importFromRows(wb);
+      if(window.TodoModule && wb.Sheets['待办']) window.TodoModule.importFromRows(wb);
       // 愿望清单
       if(window.WishModule) window.WishModule.importFromRows(wb);
       ledgerRecords=loadLedger();
@@ -780,6 +790,8 @@ function loadDemo(){
 }
 
 /* ==================== PWA & 启动 ==================== */
+// 一次性清理旧打卡数据（已由「习惯打卡/待办」取代）
+try{ localStorage.removeItem('checkin_workbench_v1'); localStorage.removeItem('ck_migrated_v1'); }catch(e){}
 // 记录是否由新 SW 接管导致刷新，避免死循环
 if('serviceWorker' in navigator){
   window.addEventListener('load',()=>{
