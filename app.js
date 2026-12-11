@@ -523,8 +523,11 @@ function confirmWheel(){
   if(!wheelCtx) return;
   let s=wheelCtx.y+'-'+String(wheelCtx.m).padStart(2,'0');
   if(wheelCtx.mode!=='ym') s+='-'+String(wheelCtx.d).padStart(2,'0');
-  $(wheelCtx.fieldId).value=s; $(wheelCtx.fieldId+'_val').value=s;
+  const fid=wheelCtx.fieldId, mode=wheelCtx.mode;
+  $(fid).value=s; $(fid+'_val').value=s;
   $('dateWheelOverlay').hidden=true;
+  /* 通知订阅方（如体重月历的年月选择），表单类字段不受影响 */
+  try{ document.dispatchEvent(new CustomEvent('wbwheelchange',{detail:{fieldId:fid,mode,value:s}})); }catch(e){}
 }
 function clearWheel(){
   if(!wheelCtx) return;
