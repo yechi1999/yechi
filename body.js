@@ -115,9 +115,11 @@ function viewExerciseBoard(){
     const firstDow = (new Date(ym+'-01T00:00:00').getDay()+6)%7; // 周一=0
     let cells='';
     for(let i=0;i<firstDow;i++) cells += '<div class="ex-cell blank"></div>';
+    const today = todayStr();
     for(let d=1;d<=days;d++){
       const list = byDay[d]||[];
-      cells += exCell(d, ym+'-'+String(d).padStart(2,'0'), list);
+      const date = ym+'-'+String(d).padStart(2,'0');
+      cells += exCell(d, date, list, date===today);
     }
     grid = `<div class="ex-weekhead"><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span><span>周日</span></div><div class="ex-grid">${cells}</div>`;
   } else {
@@ -202,7 +204,7 @@ function viewWeight(){
       const cls = dif>0?'up':dif<0?'down':'flat';
       difHtml = `<span class="wc-diff ${cls}">${dif>0?'+':''}${dif.toFixed(1)}</span>`;
     }
-    cells += `<button class="wcell ${period?'period':''} ${val!==''?'has':''}" data-wday="${date}">
+    cells += `<button class="wcell ${date===todayStr()?'today':''} ${period?'period':''} ${val!==''?'has':''}" data-wday="${date}">
       <span class="wc-num">${d}</span>
       <span class="wc-val">${val!==''?esc(val):''}</span>
       ${difHtml}
