@@ -696,7 +696,12 @@ function parseBatchRows(text, text2){
     }else{
       const rest=c.slice(lead[1].length);
       const digits=(rest.match(/\d+/g)||[]).join('');
-      if(digits.length>=2){ const mm=+digits.slice(0,2); if(mm>=1&&mm<=59) duration=mm; }
+      if(digits.length>=2){
+        let mm=+digits.slice(0,2);
+        // "1分29秒"常被OCR连写成"1929%"：极低卡路里(≤10)对应极短时长，取首位更合理
+        if(kcal<=10 && digits.length>=3) mm=+digits.slice(0,1);
+        if(mm>=1&&mm<=59) duration=mm;
+      }
     }
     if(duration==null) return null;
     return {kcal,duration};
