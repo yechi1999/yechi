@@ -86,17 +86,43 @@ function analyze(D){
   } else tips.push('本月还没运动，从每天 15 分钟快走开始，也算是很好的开始。');
 
   // ---- 围度分析 ----
-  let mText='还没有围度记录，建议每月量一次。';
-  if(ms.length>=2){
-    const last=ms[ms.length-1], prev=ms[ms.length-2];
-    let changes=[];
-    Object.keys(MNAMES).forEach(k=>{
-      const a=num(last[k]), b=num(prev[k]);
-      if(a!=null&&b!=null){ const d=+(a-b).toFixed(1); if(d!==0) changes.push(`${MNAMES[k]}${d<0?'↓':'↑'}${Math.abs(d)}cm`); }
-    });
-    mText=changes.length?`近期围度变化：${changes.slice(0,4).join('、')}。`:'近期围度基本没变化。';
-    if(changes.some(c=>c.includes('↓'))) tips.push('围度在下降，说明身体在悄悄变化，体重没动也不用着急。');
-  } else if(ms.length===1) tips.push('围度建议每月固定同一时间测量，比体重更能反映塑形效果。');
+  let mText='还没有围度记录，建议每月量一次腰围、臀围等，围度比体重更能反映塑形效果。';
+  const validMs = ms.filter(r=>Object.keys(MNAMES).some(k=>num(r[k])!=null));
+  if(validMs.length){
+    const last=validMs[validMs.length-1];
+    // 列出最近一次记录的各项围度数值（单条也能看到分析）
+    const cur=[];
+    Object.keys(MNAMES).forEach(k=>{ const a=num(last[k]); if(a!=null) cur.push(`${MNAMES[k]} ${a}cm`); });
+    mText=`最近一次围度（${last.month}）：${cur.join('、')}。`;
+    // 腰围健康判断（结合性别）
+    const waistVal=num(last.waist), hipVal=num(last.hip);
+    if(waistVal!=null){
+      let wj;
+      if(gender==='male') wj = waistVal>=90?'偏高（男性≥90cm 属中心性肥胖）':waistVal>=85?'接近临界（男性≥85cm 需注意）':'在正常范围';
+      else if(gender==='female') wj = waistVal>=85?'偏高（女性≥85cm 属中心性肥胖）':waistVal>=80?'接近临界（女性≥80cm 需注意）':'在正常范围';
+      else wj='（在运动页补充性别后，可给出更精准的腰围标准）';
+      mText+=` 腰围 ${waistVal}cm${wj}。`;
+      tips.unshift(`腰围 ${waistVal}cm${wj}，腰围是反映腹部脂肪最直观的指标。`);
+    }
+    if(waistVal!=null && hipVal!=null && hipVal>0){
+      const whr=+(waistVal/hipVal).toFixed(2);
+      const risk = gender==='male' ? whr>=0.9 : gender==='female' ? whr>=0.85 : null;
+      tips.unshift(`腰臀比 ${whr}${risk===true?'，偏高，建议加强有氧与核心训练':risk===false?'，处于健康范围':'，补充性别后可判断健康区间'}。`);
+    }
+    // 与上次对比的变化
+    if(validMs.length>=2){
+      const prev=validMs[validMs.length-2];
+      let changes=[];
+      Object.keys(MNAMES).forEach(k=>{
+        const a=num(last[k]), b=num(prev[k]);
+        if(a!=null&&b!=null){ const d=+(a-b).toFixed(1); if(d!==0) changes.push(`${MNAMES[k]}${d<0?'↓':'↑'}${Math.abs(d)}cm`); }
+      });
+      mText+= changes.length?` 较上次：${changes.slice(0,4).join('、')}。`:' 较上次基本持平，继续保持。';
+      if(changes.some(c=>c.includes('↓'))) tips.unshift('围度在下降，说明身体在悄悄变化，体重没动也不用着急。');
+    } else {
+      tips.unshift('围度建议每月固定同一时间测量，连续记录两个月以上，教练就能帮你分析变化趋势。');
+    }
+  }
 
   // ---- 生成计划建议 ----
   const lowEx=days<8;
@@ -106,7 +132,7 @@ function analyze(D){
   plans.push('作息建议：尽量 23 点前入睡，每天饮水 1500-2000ml，久坐每小时起身活动 3 分钟。');
   if(wText.indexOf('偏快')>=0) plans.push('特别提醒：减重偏快时把有氧降到每周 2 次，优先保证营养和睡眠。');
 
-  return {wText,exText,mText,bodyText,tips:tips.slice(0,5),plans};
+  return {wText,exText,mText,bodyText,tips:tips.slice(0,8),plans};
 }
 
 function coachCard(D){
