@@ -184,12 +184,20 @@ function viewWeight(){
   const ym = state.weightMonth, days = daysInMonth(ym);
   const wmap = {}; D.weights.filter(w=>w.date.startsWith(ym)).forEach(w=>wmap[w.date]=w);
   const allDates = Object.keys(wmap).sort();
-  // 早晚合并：同一格同时显示两个数值；增减差值与统计统一以「早上」为准（空腹更标准）
+  // 早晚合并：同一格同时显示两个数值；每天代表体重=早上优先、回退晚上，
+  // 保证只有晚上记录的历史数据也计入统计（打卡天数/增减/最大最小/变化）
+  const dayWeight = w => {
+    if(!w) return null;
+    const a=parseFloat(w.morning), b=parseFloat(w.evening);
+    if(!isNaN(a)) return a;
+    if(!isNaN(b)) return b;
+    return null;
+  };
   const diffMap = {};
   let prev = null;
   allDates.forEach(d=>{
-    const v = parseFloat(wmap[d].morning);
-    if(!isNaN(v)){ diffMap[d] = prev===null ? null : +(v-prev).toFixed(1); prev = v; }
+    const v = dayWeight(wmap[d]);
+    if(v!==null){ diffMap[d] = prev===null ? null : +(v-prev).toFixed(1); prev = v; }
   });
   const firstDow = (new Date(ym+'-01T00:00:00').getDay()+6)%7;
   let cells = '';
@@ -203,7 +211,7 @@ function viewWeight(){
     const dif = diffMap[date];
     const period = !!w.period;
     let difHtml = '';
-    if(am!=='' && dif!==null && !isNaN(dif)){
+    if(has && dif!==null && !isNaN(dif)){
       const cls = dif>0?'up':dif<0?'down':'flat';
       difHtml = `<span class="wc-diff ${cls}">${dif>0?'+':''}${dif.toFixed(1)}</span>`;
     }
@@ -216,7 +224,7 @@ function viewWeight(){
       ${difHtml}
     </button>`;
   }
-  const vals = allDates.map(d=>parseFloat(wmap[d].morning)).filter(v=>!isNaN(v));
+  const vals = allDates.map(d=>dayWeight(wmap[d])).filter(v=>v!==null);
   const diffs = allDates.map(d=>diffMap[d]).filter(v=>v!==null&&v!==undefined&&!isNaN(v));
   const upDays = diffs.filter(v=>v>0).length, downDays = diffs.filter(v=>v<0).length;
   const max = vals.length?Math.max(...vals).toFixed(1):'—', min = vals.length?Math.min(...vals).toFixed(1):'—';
@@ -247,7 +255,7 @@ function viewWeight(){
       <div class="stat-box"><div class="s-label">最小体重</div><div class="s-val">${min}<small> kg</small></div></div>
       <div class="stat-box"><div class="s-label">体重变化</div><div class="s-val">${changeHtml}<small> kg</small></div></div>
     </div>
-    <div style="font-size:11px;color:var(--ink-3);margin:10px 2px 0">每格同时显示早/晚体重 · 增减与统计以早上为准 · 点日期可编辑</div>
+    <div style="font-size:11px;color:var(--ink-3);margin:10px 2px 0">每格同时显示早/晚体重 · 统计取当天有记录的体重（早上优先）· 点日期可编辑</div>
   </section>`;
 }
 
