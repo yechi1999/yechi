@@ -1055,3 +1055,71 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 /* 运动日历：今天用品牌色实框 + 数字圆底强调 */
 .ex-cell.today{box-shadow:inset 0 0 0 2px var(--brand) !important}
 .ex-cell.today .ex-dnum{background:var(--brand);color:#fff;font-weight:800;border-radius:10px;min-width:20px;text-align:center}
+
+/* ============ 倒计时（Days Matter 风格） ============ */
+.cd-hero{background:var(--surface);border:2px solid var(--ink);border-radius:15px;box-shadow:var(--px-shadow);padding:18px 18px 16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:hidden;position:relative}
+.cd-hero:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--cdc,#4A90D9)}
+.cd-hero-left{min-width:0;flex:1}
+.cd-hero-name{font-size:18px;font-weight:800;letter-spacing:-.3px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd-hero-target{font-size:12px;color:var(--ink-2);margin-top:6px}
+.cd-hero-pin{display:inline-block;margin-top:7px;font-size:11px;color:var(--gold);font-weight:700}
+.cd-hero-right{text-align:center;flex-shrink:0;min-width:98px}
+.cd-hero-big{font-size:52px;font-weight:800;line-height:1;color:var(--cdc,#4A90D9);font-variant-numeric:tabular-nums}
+.cd-hero-unit{font-size:11px;color:var(--ink-3);letter-spacing:1px;margin-top:4px;font-weight:700}
+.cd-hero.future .cd-hero-big{color:#2f7d64}
+.cd-hero.past .cd-hero-big{color:#d9663a}
+.cd-hero.today .cd-hero-big{color:#c0524a}
+.cd-hero-empty{background:var(--surface-2);border:2px dashed var(--line);border-radius:14px;padding:26px 16px;margin-bottom:14px;text-align:center;color:var(--ink-2);font-size:13px}
+.cd-hero-empty span{display:block;font-size:36px;margin-bottom:8px}
+
+.cd-tools{display:flex;gap:9px;align-items:center;margin-bottom:12px}
+.cd-search{flex:1;display:flex;align-items:center;gap:7px;background:var(--surface);border:2px solid var(--line);border-radius:11px;padding:0 11px;height:42px}
+.cd-search svg{width:17px;height:17px;color:var(--ink-3);flex-shrink:0}
+.cd-search input{flex:1;border:none;outline:none;background:transparent;font-size:14px;min-width:0}
+.cd-add{background:var(--brand);color:#fff;font-weight:800;font-size:13.5px;padding:0 15px;height:42px;border-radius:11px;white-space:nowrap;box-shadow:var(--px-shadow-sm);border:2px solid var(--ink)}
+
+.cd-cats{display:flex;gap:7px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;-webkit-overflow-scrolling:touch}
+.cd-cats::-webkit-scrollbar{display:none}
+.cd-cat{white-space:nowrap;padding:7px 14px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--ink-2);background:var(--surface);border:2px solid var(--ink);box-shadow:var(--px-shadow-sm);flex-shrink:0}
+.cd-cat.active{background:var(--brand);color:#fff}
+.cd-cat-add{white-space:nowrap;width:36px;flex-shrink:0;border-radius:9px;font-size:16px;color:var(--ink-2);background:var(--surface);border:2px dashed var(--line)}
+
+.cd-list{display:flex;flex-direction:column;gap:9px}
+.cd-item{display:flex;align-items:center;gap:11px;background:var(--surface);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--px-shadow-sm);padding:12px 12px;position:relative}
+.cdi-dot{width:10px;height:10px;border-radius:50%;background:var(--cdc,#4A90D9);flex-shrink:0}
+.cdi-main{flex:1;min-width:0}
+.cdi-name{font-size:15px;font-weight:750;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdi-target{font-size:11px;color:var(--ink-3);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdi-num{text-align:center;flex-shrink:0;min-width:56px;border-radius:9px;padding:5px 8px;background:var(--surface-2)}
+.cdi-num b{display:block;font-size:21px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.cdi-num span{font-size:10px;color:var(--ink-3);font-weight:600}
+.cdi-num.future{background:#e7f0eb}
+.cdi-num.future b{color:#2f7d64}
+.cdi-num.today{background:#fbe9e7}
+.cdi-num.today b{color:#c0524a}
+.cdi-num.past{background:#fbeede}
+.cdi-num.past b{color:#d9663a}
+.cdi-num.na b{color:var(--ink-3)}
+.cdi-edit{width:30px;height:30px;border-radius:8px;color:var(--ink-3);font-size:18px;flex-shrink:0;line-height:1}
+.cdi-edit:hover{background:var(--surface-2);color:var(--ink)}
+.cd-empty{text-align:center;color:var(--ink-3);font-size:13px;padding:36px 12px}
+.cd-footnote{font-size:11px;color:var(--ink-3);line-height:1.7;margin-top:18px;padding:0 4px}
+
+/* 表单内 */
+.cd-lunar-hint{font-size:11.5px;color:var(--brand);margin-top:7px;min-height:16px}
+.cd-colors{display:flex;gap:8px;flex-wrap:wrap}
+.cd-color{width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);box-shadow:var(--px-shadow-sm)}
+.cd-color.sel{outline:3px solid var(--ink);outline-offset:2px}
+.cd-toggle-row{display:flex;align-items:center;justify-content:space-between}
+.cd-toggle{width:48px;height:27px;border-radius:20px;background:var(--surface-2);border:2px solid var(--ink);position:relative;transition:background .18s}
+.cd-toggle span{position:absolute;left:2px;top:2px;width:19px;height:19px;border-radius:50%;background:#fff;border:1.5px solid var(--ink);transition:left .18s}
+.cd-toggle.on{background:var(--brand)}
+.cd-toggle.on span{left:23px}
+.cd-perm-btn{margin-top:8px;font-size:12px;color:var(--brand);text-decoration:underline;padding:2px 0}
+
+/* 总览最近日子卡片 */
+.cd-ov-card .oc-val{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd-ov-card .oc-val small{margin-left:5px}
+.cd-ov-card.future .oc-val small{color:#2f7d64}
+.cd-ov-card.past .oc-val small{color:#d9663a}
+.cd-ov-card.today .oc-val small{color:#c0524a}
