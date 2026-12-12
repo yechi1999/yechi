@@ -994,28 +994,6 @@ function exportRows(){
   const pr = (D.periodStarts||[]).slice().sort().map(d=>[d]);
   return [['体重打卡',eh,er,[14,16,16,8]],['运动台账',xh,xr,[13,18,12,14,12]],['身体围度',mh,mr,[10,12,12,10,10,10,10,12,12]],['经期记录',ph,pr,[16]]];
 }
-function demo(){
-  const t=todayStr(), ym=t.slice(0,7);
-  const items=['椭圆机','跳绳','骑行','爬楼梯','混合有氧'];
-  D.weights=[];
-  for(let d=1;d<=new Date().getDate();d++){
-    const date=ym+'-'+String(d).padStart(2,'0');
-    const m=(58.6-(d-1)*0.12).toFixed(1);
-    D.weights.push({id:bid(),date,morning:m,evening:(+m+0.5).toFixed(1),period:(d>=12&&d<=17)});
-  }
-  D.periodStarts=[addDays(t,-58),addDays(t,-30)];
-  D.exercise=[];
-  [1,2,4,6,9,11,14,15,16,18,21,22,23].forEach((d,i)=>{
-    const date=ym+'-'+String(d).padStart(2,'0');
-    D.exercise.push({id:bid(),date,item:items[i%items.length],duration:String(30+i%4*15),kcal:String(180+i*24),done:true});
-  });
-  D.measure=[
-    {id:bid(),month:shiftMonth(ym,-2),waist:'59',thigh:'55',calf:'36',hip:'90',chest:'86',upperArm:'28',foreArm:'24',head:'56'},
-    {id:bid(),month:shiftMonth(ym,-1),waist:'57',thigh:'53',calf:'35',hip:'88',chest:'85',upperArm:'27.5',foreArm:'24',head:'56'},
-    {id:bid(),month:ym,waist:'54',thigh:'51',calf:'34',hip:'86',chest:'84',upperArm:'27',foreArm:'23.5',head:'56'}
-  ];
-  saveBody(); refresh(); toast('示例数据已加载');
-}
 function clearAll(){ if(!confirm('确定清空身材管理的全部数据？建议先导出备份。')) return; const profile=D.profile||{height:'',gender:''}; D={weights:[],exercise:[],measure:[],periodStarts:[],profile}; saveBody(); refresh(); toast('已清空'); }
 
 /* 体重打卡年月滚轮：确认后即时更新体重月历（不影响运动日历） */
@@ -1027,5 +1005,5 @@ document.addEventListener('wbwheelchange', e=>{
   }
 });
 
-window.BodyModule = { renderFitness, getSummary, getPeriodSummary, exportRows, setData, getData, demo, clearAll };
+window.BodyModule = { renderFitness, getSummary, getPeriodSummary, exportRows, setData, getData, clearAll };
 })();
