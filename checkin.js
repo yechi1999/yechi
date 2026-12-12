@@ -176,7 +176,6 @@ function importFromRows(wb){
   save(); if(container) render(); return true;
 }
 function getSummary(){ return {total:(DATA.projects||[]).reduce((s,p)=>s+(p.checks||[]).length,0),projects:(DATA.projects||[]).length}; }
-function demo(){ DATA=seed(); save(); if(container) render(); toast('打卡示例已加载'); }
 function clearAll(){ if(!confirm('确定清空全部打卡数据？建议先导出备份。')) return; DATA={projects:[]}; save(); if(container) render(); toast('已清空'); }
-window.CheckinModule={ renderInto,exportRows,importFromRows,getSummary,demo,clearAll };
+window.CheckinModule={ renderInto,exportRows,importFromRows,getSummary,clearAll };
 })();
