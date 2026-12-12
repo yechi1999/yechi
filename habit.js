@@ -10,19 +10,19 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;'
 function $(id){ return document.getElementById(id); }
 function toast(msg){ if(window.__wbToast) window.__wbToast(msg); }
 function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function curMonth(){ return todayStr().slice(0,7); }
 function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&Array.isArray(d.habits)) return normalize(d); }catch(e){} const s=seed(); save(s); return s; }
 function save(d){ localStorage.setItem(KEY,JSON.stringify(d||DATA)); }
-function normalize(d){ d.habits=(d.habits||[]).map(h=>Object.assign({color:COLORS[0],desc:'',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,times:1,reminder:'',start:todayStr(),checks:[]},h)); d.categories=d.categories||[]; return d; }
+function normalize(d){ d.habits=(d.habits||[]).map(h=>Object.assign({color:COLORS[0],desc:'',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,times:1,reminder:'',start:curMonth()+'-01',checks:[]},h)); d.categories=d.categories||[]; return d; }
 function seed(){ return {habits:[],categories:[]}; }
 function dateAdd(s,n){ const d=new Date(s+'T00:00:00'); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function daysInMonth(ym){ const [y,m]=ym.split('-').map(Number); return new Date(y,m,0).getDate(); }
+function shiftMonth(ym,n){ const [y,m]=ym.split('-').map(Number); const d=new Date(y,m-1+n,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function monthLabel(ym){ const [y,m]=ym.split('-').map(Number); return y+'年'+m+'月'; }
 function checked(h,d){ return (h.checks||[]).indexOf(d)>=0; }
 function checkedCount(h,d){ return (h.checks||[]).filter(x=>x===d).length; }
-function streak(h){
-  let n=0,d=todayStr();
-  if(!checked(h,d)) d=dateAdd(d,-1);
-  while(checked(h,d)){ n++; d=dateAdd(d,-1); }
-  return n;
-}
+
+/* 判断某天是否是该习惯「应打卡日」（沿用频率规则） */
 function activeOn(h,d){
   const day=new Date(d+'T00:00:00').getDay();
   if(h.freq==='weekly'){ return (h.weekdays||[]).indexOf(day)>=0; }
@@ -32,21 +32,53 @@ function activeOn(h,d){
   }
   return true;
 }
+/* 生成某月该习惯应打卡的全部日期（格子来源） */
+function monthDates(h,ym){
+  const days=daysInMonth(ym), out=[];
+  for(let i=1;i<=days;i++){
+    const d=ym+'-'+String(i).padStart(2,'0');
+    if(activeOn(h,d)) out.push(d);
+  }
+  return out;
+}
+/* 某月的打卡日期（去重）与次数 */
+function monthChecks(h,ym){
+  const uniq={}, dates=(h.checks||[]).filter(d=>d.startsWith(ym));
+  dates.forEach(d=>uniq[d]=1);
+  return {days:Object.keys(uniq).sort(), count:dates.length};
+}
+/* 某月内的连续打卡天数（依据应打卡日往前数） */
+function streakInMonth(h,ym){
+  const should=monthDates(h,ym), set={};
+  monthChecks(h,ym).days.forEach(d=>set[d]=1);
+  let n=0;
+  // 从本月最后一个应打卡日往前，遇到未打卡即停
+  for(let i=should.length-1;i>=0;i--){ if(set[should[i]]) n++; else break; }
+  return n;
+}
 function totalDays(h){ const set={}; (h.checks||[]).forEach(d=>set[d]=1); return Object.keys(set).length; }
 
 function renderInto(c){ container=c; render(); }
 function render(){
   if(!container) return;
+  const ym=render.month||curMonth();
   const hs=DATA.habits;
   const cats=DATA.categories||[];
   const cur=render.cat||'__all__';
   const shown=cur==='__all__'?hs:hs.filter(h=>h.category===cur);
-  const totalCheck=hs.reduce((s,h)=>s+(h.checks||[]).length,0);
+  // 分月统计：本月打卡次数
+  const monthCheckCount=hs.reduce((s,h)=>s+monthChecks(h,ym).count,0);
   container.innerHTML=`
     <div class="view-head"><div class="greeting">每天一点点，习惯成自然</div><div class="view-title">✅ 习惯打卡</div><div class="view-sub">坚持的天数，都会留下来</div></div>
+    <div class="hab-month-nav">
+      <button class="hmn-arrow" data-hab-mprev aria-label="上个月"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="hmn-label date-wheel-trigger" id="hbMonthPick" data-mode="ym" title="点击滚动选择年月">${monthLabel(ym)}</button>
+      <input type="hidden" id="hbMonthPick_val" value="${ym}">
+      <button class="hmn-arrow" data-hab-mnext aria-label="下个月"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+    </div>
     <div class="hab-hero">
-      <div class="hab-hero-l"><span class="hab-hero-big">${totalCheck}</span><span class="hab-hero-unit">次打卡</span></div>
-      <div class="hab-hero-r"><div class="hab-hero-r1"><b>${hs.length}</b> 个习惯</div><div class="hab-hero-r2">今天也要加油鸭 ✨</div></div>
+      <div class="hab-hero-l"><span class="hab-hero-big">${monthCheckCount}</span><span class="hab-hero-unit">次打卡</span></div>
+      <div class="hab-hero-r"><div class="hab-hero-r1"><b>${hs.length}</b> 个习惯</div><div class="hab-hero-r2">${monthLabel(ym)} · 每一天都算数 ✨</div></div>
     </div>
     <div class="hab-top">
       <div class="hab-cats">
@@ -56,30 +88,35 @@ function render(){
       <button class="hab-add" id="hbAdd">＋ 新建习惯</button>
     </div>
     <div class="hab-list">
-      ${shown.length?shown.map(habitHtml).join(''):'<div class="hab-empty">还没有习惯，点「新建习惯」添加吧 🌱</div>'}
+      ${shown.length?shown.map(h=>habitHtml(h,ym)).join(''):'<div class="hab-empty">还没有习惯，点「新建习惯」添加吧 🌱</div>'}
     </div>
     <button class="hab-batch" id="hbBatch">📥 批量导入习惯</button>
   `;
   bind();
 }
-function gridHtml(h){
-  const cells=[];
-  const start=dateAdd(todayStr(),-34);
-  for(let i=0;i<35;i++){
-    const d=dateAdd(start,i), done=checked(h,d), isToday=d===todayStr();
-    const cnt=checkedCount(h,d);
-    cells.push(`<span class="hab-cell ${done?'on':''} ${isToday?'today':''}" style="${done?`--hc:${h.color||COLORS[0]}`:''}" title="${d}${done?' · '+cnt+'次':''}">${done?(cnt>1?cnt:'✓'):''}</span>`);
-  }
+
+/* 生成某习惯某月的格子：每个格子对应一个「应打卡日」，可点击补打卡 */
+function gridHtml(h,ym){
+  const dates=monthDates(h,ym);
+  if(!dates.length) return '<div class="hab-grid-empty">本月没有安排打卡日</div>';
+  const cells=dates.map(d=>{
+    const day=+d.slice(8), done=checked(h,d), cnt=checkedCount(h,d), isToday=d===todayStr();
+    return `<button class="hab-cell ${done?'on':''} ${isToday?'today':''}" data-hab-day="${h.id}|${d}" style="${done?`--hc:${h.color||COLORS[0]}`:''}" title="${d}${done?' · '+cnt+'次':''}">${done?(cnt>1?cnt:'✓'):day}</button>`;
+  });
   return `<div class="hab-grid">${cells.join('')}</div>`;
 }
-function habitHtml(h){
-  const done=checked(h,todayStr()), cnt=checkedCount(h,todayStr()), times=Math.max(1,h.times||1);
-  const active=activeOn(h,todayStr());
-  const canCheck=cnt<times;
+function habitHtml(h,ym){
+  const should=monthDates(h,ym), mc=monthChecks(h,ym);
+  const shouldCount=should.length, doneCount=should.filter(d=>checked(h,d)).length;
+  const todayInMonth=todayStr().startsWith(ym);
+  const cntToday=todayInMonth?checkedCount(h,todayStr()):0;
+  const times=Math.max(1,h.times||1);
+  const active=todayInMonth?activeOn(h,todayStr()):false;
   let btn;
-  if(!active) btn='<button class="hab-today rest" disabled>今日无需打卡</button>';
-  else if(done&&!canCheck) btn=`<button class="hab-today done" data-hab-undo="${h.id}">✓ 今日已完成（${cnt}/${times}）· 撤销</button>`;
-  else btn=`<button class="hab-today" data-hab-check="${h.id}">打卡 ✓（${cnt}/${times}）</button>`;
+  if(!todayInMonth) btn='<button class="hab-today rest" disabled>非本月 · 点格子补打卡</button>';
+  else if(!active) btn='<button class="hab-today rest" disabled>今日无需打卡</button>';
+  else if(cntToday>=times) btn=`<button class="hab-today done" data-hab-undo="${h.id}">✓ 今日已完成（${cntToday}/${times}）· 撤销</button>`;
+  else btn=`<button class="hab-today" data-hab-check="${h.id}">打卡 ✓（${cntToday}/${times}）</button>`;
   const freqTxt={daily:'每天',weekly:'每周',interval:'间隔 '+Math.max(1,h.interval||1)+' 天'}[h.freq]||'每天';
   const weekTxt=h.freq==='weekly'?' · '+(h.weekdays||[]).map(w=>WEEK[w]).join(''):'';
   return `
@@ -91,14 +128,19 @@ function habitHtml(h){
         <button class="hab-del" data-hab-del="${h.id}" aria-label="删除">×</button>
       </div>
       ${h.desc?`<div class="hab-desc">${esc(h.desc)}</div>`:''}
-      <div class="hab-meta">连续 <b>${streak(h)}</b> 天 · 累计 <b>${totalDays(h)}</b> 天 / <b>${(h.checks||[]).length}</b> 次 · ${freqTxt}${weekTxt}</div>
+      <div class="hab-meta">本月连续 <b>${streakInMonth(h,ym)}</b> 天 · 打卡 <b>${mc.days.length}</b> 天 / <b>${mc.count}</b> 次 · ${freqTxt}${weekTxt}</div>
       <div class="hab-sub">${h.reminder?'🔔 提醒 '+esc(h.reminder):'🔔 未设提醒'}${h.category?' · 📁 '+esc(h.category):''}</div>
-      ${gridHtml(h)}
+      ${gridHtml(h,ym)}
+      <div class="hab-progress">本月应打卡 ${shouldCount} 天 · 已完成 ${doneCount} 天</div>
       <div class="hab-card-foot">${btn}</div>
     </div>`;
 }
 function bind(){
   if(!container) return;
+  // 翻月
+  container.querySelector('[data-hab-mprev]')?.addEventListener('click',()=>{ render.month=shiftMonth(render.month||curMonth(),-1); render(); });
+  container.querySelector('[data-hab-mnext]')?.addEventListener('click',()=>{ render.month=shiftMonth(render.month||curMonth(),1); render(); });
+  // 今日打卡 / 撤销
   container.querySelectorAll('[data-hab-check]').forEach(b=>b.addEventListener('click',()=>{
     const h=DATA.habits.find(x=>x.id===b.dataset.habCheck); if(!h) return;
     h.checks=h.checks||[]; h.checks.push(todayStr()); save(); render(); toast('打卡成功！又坚持了一天 🌱');
@@ -107,6 +149,16 @@ function bind(){
     const h=DATA.habits.find(x=>x.id===b.dataset.habUndo); if(!h) return;
     const i=(h.checks||[]).lastIndexOf(todayStr());
     if(i>=0){ h.checks.splice(i,1); save(); render(); toast('已撤销今天一次打卡'); }
+  }));
+  // 点格子补打卡 / 取消该日
+  container.querySelectorAll('[data-hab-day]').forEach(b=>b.addEventListener('click',()=>{
+    const [id,d]=b.dataset.habDay.split('|');
+    const h=DATA.habits.find(x=>x.id===id); if(!h) return;
+    h.checks=h.checks||[];
+    const i=h.checks.indexOf(d);
+    if(i>=0){ h.checks.splice(i,1); toast('已取消 '+d+' 的打卡'); }
+    else { h.checks.push(d); toast('已补打卡 '+d+' ✅'); }
+    save(); render();
   }));
   container.querySelectorAll('[data-hab-edit]').forEach(b=>b.addEventListener('click',()=>openForm(b.dataset.habEdit)));
   container.querySelectorAll('[data-hab-del]').forEach(b=>b.addEventListener('click',()=>{
@@ -118,6 +170,11 @@ function bind(){
   $('hbAdd')?.addEventListener('click',()=>openForm());
   $('hbBatch')?.addEventListener('click',openBatch);
 }
+// 滚轮选择年月：仅在习惯页的字段上响应，避免与体重模块串台
+document.addEventListener('wbwheelchange',e=>{
+  const d=e.detail||{};
+  if(d.fieldId==='hbMonthPick' && d.mode==='ym' && d.value){ render.month=d.value; render(); }
+});
 function addCategory(){
   const name=prompt('输入新分类名称'); if(!name||!name.trim()) return;
   const n=name.trim();
@@ -197,8 +254,8 @@ function openForm(id){
   $('hbFInterval').value=h?(h.interval||2):2;
   $('hbFTimes').value=h?(h.times||1):1;
   $('hbFReminder').value=h?(h.reminder||''):'';
-  $('hbFStart').value=h?(h.start||todayStr()):todayStr();
-  $('hbFStart_val').value=h?(h.start||todayStr()):todayStr();
+  $('hbFStart').value=h?(h.start||(render.month||curMonth())+'-01'):(render.month||curMonth())+'-01';
+  $('hbFStart_val').value=$('hbFStart').value;
   syncFreq();
   $('hbOverlay').hidden=false;
 }
@@ -215,7 +272,7 @@ function saveForm(){
     desc:$('hbFDesc').value.trim(), category:$('hbFCategory').value.trim(),
     freq, weekdays, interval:Math.max(1,parseInt($('hbFInterval').value,10)||1),
     times:Math.max(1,parseInt($('hbFTimes').value,10)||1),
-    reminder:$('hbFReminder').value||'', start:$('hbFStart').value||todayStr()
+    reminder:$('hbFReminder').value||'', start:$('hbFStart').value||(render.month||curMonth())+'-01'
   };
   if(obj.category && (DATA.categories||[]).indexOf(obj.category)<0) DATA.categories.push(obj.category);
   if(editing){ const h=DATA.habits.find(x=>x.id===editing); if(h) Object.assign(h,obj); toast('已更新'); }
@@ -242,7 +299,7 @@ function openBatch(){
     lines.forEach(l=>{
       const parts=l.split(/[,，\s]+/);
       const name=parts[0], emoji=parts[1]||'🌱';
-      DATA.habits.push({id:bid(),name,emoji,color:COLORS[DATA.habits.length%COLORS.length],desc:'',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,times:1,reminder:'',start:todayStr(),checks:[]});
+      DATA.habits.push({id:bid(),name,emoji,color:COLORS[DATA.habits.length%COLORS.length],desc:'',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,times:1,reminder:'',start:(render.month||curMonth())+'-01',checks:[]});
     });
     save(); close(); render(); toast('已导入 '+lines.length+' 个习惯');
   });
@@ -266,7 +323,7 @@ function importFromRows(wb){
     const weekdays=S(r[6]).split('').map(ch=>WEEK.indexOf(ch)).filter(w=>w>=0);
     return {id:bid(),name:S(r[0]),emoji:S(r[1])||'🌱',color:S(r[2])||COLORS[0],desc:S(r[3]),category:S(r[4]),freq,
       weekdays:weekdays.length?weekdays:[1,2,3,4,5,6,0],interval:parseInt(S(r[7]),10)||1,times:parseInt(S(r[8]),10)||1,
-      reminder:S(r[9]),start:S(r[10])||todayStr(),checks:S(r[13]).split(/\s+/).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x))};
+      reminder:S(r[9]),start:S(r[10])||curMonth()+'-01',checks:S(r[13]).split(/\s+/).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x))};
   });
   DATA.categories=[]; DATA.habits.forEach(h=>{ if(h.category&&DATA.categories.indexOf(h.category)<0) DATA.categories.push(h.category); });
   save(); if(container) render(); return true;
