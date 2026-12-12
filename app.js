@@ -19,19 +19,19 @@ const HOME_TEXT_DEFAULT={
   desc:'小陪把每一天都过成想要的样子'
 };
 function getHomeCustom(){ try{ return JSON.parse(localStorage.getItem(HOME_CUSTOM_KEY))||{}; }catch(e){ return {}; } }
+// 一次性：移除旧版本里可编辑的问候语自定义值（现改为自动问候，不可编辑）
+try{
+  const _c=getHomeCustom();
+  if(_c.text && 'greeting' in _c.text){ delete _c.text.greeting; saveHomeCustom(_c); }
+}catch(e){}
 function saveHomeCustom(o){ localStorage.setItem(HOME_CUSTOM_KEY, JSON.stringify(o)); }
-function getHomeText(field, autoGreeting){
+function getHomeText(field){
   const c=getHomeCustom();
   if(c.text && c.text[field]) return c.text[field];
-  if(field==='greeting') return autoGreeting+'，也吃 👋';
   return HOME_TEXT_DEFAULT[field]||'';
 }
 function setHomeText(field,val){
   const c=getHomeCustom(); c.text=c.text||{}; c.text[field]=val; saveHomeCustom(c);
-}
-function autoGreeting(){
-  const h=new Date().getHours();
-  return h<11?'早上好':h<14?'中午好':h<18?'下午好':'晚上好';
 }
 // 把自定义背景应用到页面与卡片
 function applyCustomStyles(){
@@ -297,7 +297,6 @@ function viewHome(){
   const eye=vis?'<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>':'<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.7M6.6 6.6C3.8 8.3 2 12 2 12s3.5 7 10 7a10.7 10.7 0 0 0 4-.7"/></svg>';
 
   const ht={
-    greeting:getHomeText('greeting',greeting),
     sub:getHomeText('sub'),
     emoji:getHomeText('emoji'),
     title:getHomeText('title'),
@@ -306,7 +305,7 @@ function viewHome(){
   };
   return `
     <div class="home-head">
-      <div class="hh-top"><span class="hh-greeting edit-line" contenteditable="true" spellcheck="false" data-edit="greeting" title="点击编辑">${esc(ht.greeting)}</span><span class="hh-time">${timeStr}</span></div>
+      <div class="hh-top"><span class="hh-greeting">${greeting}，也吃 👋</span><span class="hh-time">${timeStr}</span></div>
       <div class="hh-sub edit-line" contenteditable="true" spellcheck="false" data-edit="sub" title="点击编辑">${esc(ht.sub)}</div>
       <div class="hh-date">${dateStr}</div>
       <button class="page-bg-btn" id="pageBgBtn"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6"/></svg> 更换页面背景</button>
@@ -379,7 +378,7 @@ function bindHome(){
     el.addEventListener('blur',()=>{
       const v=el.textContent.replace(/\s+/g,' ').trim();
       const field=el.dataset.edit;
-      const fallback = field==='greeting' ? autoGreeting()+'，也吃 👋' : (HOME_TEXT_DEFAULT[field]||'');
+      const fallback = HOME_TEXT_DEFAULT[field]||'';
       if(v){ setHomeText(field,v); el.textContent=v; }
       else { // 留空则恢复默认
         const c=getHomeCustom(); if(c.text){ delete c.text[field]; saveHomeCustom(c); }
