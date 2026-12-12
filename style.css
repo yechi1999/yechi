@@ -942,6 +942,14 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 .bo-del{flex-shrink:0;width:26px;height:26px;border:2px solid var(--line);border-radius:7px;color:var(--ink-3);font-size:17px;line-height:1;background:var(--surface-2)}
 
 /* ============ v6 习惯打卡（hab-） ============ */
+/* 习惯打卡：年月导航 */
+.hab-month-nav{display:flex;align-items:center;justify-content:center;gap:4px;margin:2px 0 12px}
+.hab-month-nav .hmn-arrow{width:36px;height:32px;display:flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:9px;background:var(--surface);box-shadow:var(--px-shadow-sm)}
+.hab-month-nav .hmn-arrow:active{transform:translate(2px,2px);box-shadow:none}
+.hab-month-nav .hmn-arrow svg{width:16px;height:16px;fill:none;stroke:var(--ink-2);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.hab-month-nav .hmn-label{font-size:14px;font-weight:800;color:var(--ink);background:var(--surface);border:2px solid var(--ink);border-radius:9px;padding:5px 14px;min-width:120px;text-align:center;box-shadow:var(--px-shadow-sm);cursor:pointer;white-space:nowrap}
+.hab-month-nav .hmn-label:active{transform:translate(2px,2px);box-shadow:none}
+.hab-month-nav .hmn-label::after{content:' ▾';font-size:11px;color:var(--ink-3)}
 .hab-hero{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;margin-bottom:14px;background:linear-gradient(135deg,#dff0df,#e8f5d9);border:2px solid var(--ink);border-radius:14px;box-shadow:var(--px-shadow)}
 .hab-hero-l{display:flex;align-items:baseline;gap:6px}
 .hab-hero-big{font-size:34px;color:#2f7d4f;line-height:1}
@@ -969,9 +977,12 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 .hab-meta b{color:var(--brand);font-size:12.5px}
 .hab-sub{font-size:10.5px;color:var(--ink-3);margin-top:3px}
 .hab-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:11px 0}
-.hab-cell{aspect-ratio:1;border:2px solid var(--line);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;background:#fffdf7}
+.hab-cell{aspect-ratio:1;border:2px solid var(--line);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--ink-3);background:#fffdf7;padding:0;cursor:pointer;line-height:1}
+.hab-cell:active{transform:scale(.92)}
 .hab-cell.today{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
-.hab-cell.on{background:var(--hc,#5caa7d);border-color:var(--ink)}
+.hab-cell.on{background:var(--hc,#5caa7d);border-color:var(--ink);color:#fff}
+.hab-grid-empty{padding:14px;text-align:center;font-size:12px;color:var(--ink-3);border:1.5px dashed var(--line);border-radius:9px;margin:11px 0}
+.hab-progress{font-size:11px;color:var(--ink-2);font-weight:700;background:var(--surface-2);border-radius:8px;padding:6px 9px;margin-bottom:8px;text-align:center}
 .hab-card-foot{margin-top:4px}
 .hab-today{width:100%;padding:10px;border:2px solid var(--ink);border-radius:10px;background:var(--brand);color:#fff;font-size:13px;font-weight:800;box-shadow:var(--px-shadow-sm)}
 .hab-today:active{transform:translate(2px,2px);box-shadow:none}
