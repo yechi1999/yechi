@@ -745,6 +745,25 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 .hb-title{font-size:22px;font-weight:900;margin-top:4px;letter-spacing:1px;color:var(--ink)}
 .hb-slogan{font-size:13px;color:#d2547a;font-weight:800;margin-top:3px}
 .hb-desc{font-size:11.5px;color:var(--ink-2);margin-top:6px}
+/* 总览行内可编辑 */
+.edit-line{cursor:text;border-radius:6px;transition:background .15s,box-shadow .15s;-webkit-user-select:text;user-select:text}
+.edit-line:hover{background:rgba(255,255,255,.55);box-shadow:0 0 0 1px dashed var(--ink-3)}
+.edit-line:focus{outline:none;background:rgba(255,255,255,.85);box-shadow:0 0 0 2px var(--brand)}
+.edit-line:empty:before{content:attr(data-ph);color:var(--ink-3)}
+/* 卡片背景按钮：右上角小图标 */
+.hb-bgbtn{position:absolute;top:12px;right:12px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.8);border:2px solid var(--ink);border-radius:8px;box-shadow:var(--px-shadow-sm);cursor:pointer;padding:0}
+.hb-bgbtn svg{width:16px;height:16px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hb-bgbtn:active{transform:translate(2px,2px);box-shadow:none}
+/* 页面背景按钮 */
+.page-bg-btn{display:inline-flex;align-items:center;gap:4px;margin-top:8px;font-size:11px;font-weight:700;color:var(--ink-2);background:rgba(255,255,255,.7);border:1.5px dashed var(--ink-3);border-radius:8px;padding:3px 8px;cursor:pointer}
+.page-bg-btn svg{width:13px;height:13px;fill:none;stroke:var(--ink-2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.page-bg-btn:active{transform:translate(1px,1px)}
+/* 外观 / 背景设置弹层 */
+.look-body{padding:6px 18px 20px}
+.look-preview{width:100%;height:150px;border:2px dashed var(--line);border-radius:12px;background-color:var(--bg);background-size:cover;background-position:center;margin-bottom:10px}
+.look-tip{font-size:12px;color:var(--ink-3);line-height:1.5;margin:0 0 14px}
+.look-actions{display:flex;gap:10px}
+.look-actions .btn{flex:1}
 .quote-bar{display:flex;align-items:center;gap:9px;background:#ffd9e2;border:2px solid var(--ink);border-radius:11px;padding:9px 11px;box-shadow:var(--px-shadow-sm);margin-bottom:14px}
 .qb-emoji{font-size:17px}
 .qb-text{flex:1;font-size:13px;font-weight:700;color:#9c3b60}
