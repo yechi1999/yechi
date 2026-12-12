@@ -133,7 +133,6 @@ function importFromRows(wb){
   save(); if(container) render(); return true;
 }
 function getSummary(){ return {total:DATA.items.length,done:DATA.items.filter(x=>x.done).length}; }
-function demo(){ DATA.items=[{id:bid(),text:'做一份旅行预算',cat:'daily',date:todayStr(),done:false},{id:bid(),text:'学会一首尤克里里',cat:'study',date:todayStr(),done:false},{id:bid(),text:'整理冬季衣橱',cat:'daily',date:todayStr(),done:true}]; save(); if(container) render(); toast('愿望清单示例已加载'); }
 function clearAll(){ if(!confirm('确定清空愿望清单？')) return; DATA={items:[]}; save(); if(container) render(); toast('已清空'); }
-window.WishModule={ renderInto,exportRows,importFromRows,getSummary,demo,clearAll };
+window.WishModule={ renderInto,exportRows,importFromRows,getSummary,clearAll };
 })();
