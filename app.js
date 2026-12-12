@@ -9,6 +9,75 @@ function getGoldPrice(){
 }
 function setGoldPrice(v){ localStorage.setItem(GOLD_PRICE_KEY,String(v)); }
 
+/* ==================== 总览自定义（文字 + 背景） ==================== */
+const HOME_CUSTOM_KEY='home_custom_v1';
+const HOME_TEXT_DEFAULT={
+  sub:'今天也是温柔坚持的一天 💪',
+  emoji:'🎀',
+  title:'也吃工作台',
+  slogan:'「温柔坚持 · 复利成长」',
+  desc:'小陪把每一天都过成想要的样子'
+};
+function getHomeCustom(){ try{ return JSON.parse(localStorage.getItem(HOME_CUSTOM_KEY))||{}; }catch(e){ return {}; } }
+function saveHomeCustom(o){ localStorage.setItem(HOME_CUSTOM_KEY, JSON.stringify(o)); }
+function getHomeText(field, autoGreeting){
+  const c=getHomeCustom();
+  if(c.text && c.text[field]) return c.text[field];
+  if(field==='greeting') return autoGreeting+'，也吃 👋';
+  return HOME_TEXT_DEFAULT[field]||'';
+}
+function setHomeText(field,val){
+  const c=getHomeCustom(); c.text=c.text||{}; c.text[field]=val; saveHomeCustom(c);
+}
+function autoGreeting(){
+  const h=new Date().getHours();
+  return h<11?'早上好':h<14?'中午好':h<18?'下午好':'晚上好';
+}
+// 把自定义背景应用到页面与卡片
+function applyCustomStyles(){
+  const c=getHomeCustom();
+  const b=document.body;
+  if(c.pageBg){
+    b.style.backgroundImage='url("'+c.pageBg+'")';
+    b.style.backgroundSize='cover';
+    b.style.backgroundPosition='center';
+    b.style.backgroundAttachment='fixed';
+  }else{
+    b.style.backgroundImage=''; b.style.backgroundSize='';
+    b.style.backgroundPosition=''; b.style.backgroundAttachment='';
+  }
+  const brand=$('stageContent') && $('stageContent').querySelector('.home-brand');
+  if(brand){
+    if(c.cardBg){
+      brand.style.backgroundImage='linear-gradient(rgba(255,255,255,.60),rgba(255,255,255,.60)), url("'+c.cardBg+'")';
+      brand.style.backgroundSize='cover'; brand.style.backgroundPosition='center';
+    }else{
+      brand.style.backgroundImage=''; brand.style.backgroundSize=''; brand.style.backgroundPosition='';
+    }
+  }
+}
+// 压缩图片为 dataURL，避免超出 localStorage 容量
+function compressImage(file, maxEdge, quality){
+  return new Promise((resolve,reject)=>{
+    const fr=new FileReader();
+    fr.onerror=()=>reject(new Error('读取失败'));
+    fr.onload=()=>{
+      const img=new Image();
+      img.onerror=()=>reject(new Error('图片解析失败'));
+      img.onload=()=>{
+        let w=img.width,h=img.height;
+        const sc=Math.min(1, maxEdge/Math.max(w,h));
+        w=Math.max(1,Math.round(w*sc)); h=Math.max(1,Math.round(h*sc));
+        const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        try{ resolve(cv.toDataURL('image/jpeg', quality)); }catch(e){ reject(e); }
+      };
+      img.src=fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+
 const LEDGERS = {
   savings: {
     key:'savings_workbench_v1', name:'存款台账', addLabel:'记一笔存款', catLabel:'资产类别',
@@ -227,18 +296,28 @@ function viewHome(){
   const M=v=>vis?fmt(v):'¥••••••';
   const eye=vis?'<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>':'<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.7M6.6 6.6C3.8 8.3 2 12 2 12s3.5 7 10 7a10.7 10.7 0 0 0 4-.7"/></svg>';
 
+  const ht={
+    greeting:getHomeText('greeting',greeting),
+    sub:getHomeText('sub'),
+    emoji:getHomeText('emoji'),
+    title:getHomeText('title'),
+    slogan:getHomeText('slogan'),
+    desc:getHomeText('desc')
+  };
   return `
     <div class="home-head">
-      <div class="hh-top"><span class="hh-greeting">${greeting}，也吃 👋</span><span class="hh-time">${timeStr}</span></div>
-      <div class="hh-sub">今天也是温柔坚持的一天 💪</div>
+      <div class="hh-top"><span class="hh-greeting edit-line" data-edit="greeting" title="点击编辑">${esc(ht.greeting)}</span><span class="hh-time">${timeStr}</span></div>
+      <div class="hh-sub edit-line" data-edit="sub" title="点击编辑">${esc(ht.sub)}</div>
       <div class="hh-date">${dateStr}</div>
+      <button class="page-bg-btn" id="pageBgBtn"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6"/></svg> 更换页面背景</button>
     </div>
 
-    <div class="home-brand">
-      <div class="hb-emoji">🎀</div>
-      <div class="hb-title">也吃工作台</div>
-      <div class="hb-slogan">「温柔坚持 · 复利成长」</div>
-      <div class="hb-desc">小陪把每一天都过成想要的样子</div>
+    <div class="home-brand" id="homeBrand">
+      <div class="hb-emoji edit-line" data-edit="emoji" title="点击编辑">${esc(ht.emoji)}</div>
+      <div class="hb-title edit-line" data-edit="title" title="点击编辑">${esc(ht.title)}</div>
+      <div class="hb-slogan edit-line" data-edit="slogan" title="点击编辑">${esc(ht.slogan)}</div>
+      <div class="hb-desc edit-line" data-edit="desc" title="点击编辑">${esc(ht.desc)}</div>
+      <button class="hb-bgbtn" id="cardBgBtn" title="更换卡片背景图"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6"/></svg></button>
     </div>
 
     <div class="quote-bar" id="quoteBar"><span class="qb-emoji">🍊</span><span class="qb-text" id="quoteText">${QUOTES[quoteIdx]}</span><button class="qb-btn" id="quoteNext">换一句</button></div>
@@ -280,7 +359,70 @@ function bindHome(){
     const v=moneyVisible()?'0':'1'; localStorage.setItem(MONEY_VISIBLE_KEY,v); render();
   });
   $('quoteNext')?.addEventListener('click',()=>{ quoteIdx=(quoteIdx+1)%QUOTES.length; $('quoteText').textContent=QUOTES[quoteIdx]; });
+
+  // 行内文字编辑：失焦 / 回车保存，点空白处不换行
+  document.querySelectorAll('#stageContent .edit-line').forEach(el=>{
+    el.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); el.blur(); } });
+    el.addEventListener('blur',()=>{
+      const v=el.textContent.replace(/\s+/g,' ').trim();
+      const field=el.dataset.edit;
+      const fallback = field==='greeting' ? autoGreeting()+'，也吃 👋' : (HOME_TEXT_DEFAULT[field]||'');
+      if(v){ setHomeText(field,v); el.textContent=v; }
+      else { // 留空则恢复默认
+        const c=getHomeCustom(); if(c.text){ delete c.text[field]; saveHomeCustom(c); }
+        el.textContent=fallback;
+      }
+    });
+  });
+
+  // 背景上传入口
+  $('cardBgBtn')?.addEventListener('click',e=>{ e.stopPropagation(); openLook('card'); });
+  $('pageBgBtn')?.addEventListener('click',()=>openLook('page'));
+
+  // 应用已保存的背景
+  applyCustomStyles();
 }
+
+/* ==================== 总览外观设置 ==================== */
+let lookTarget='card';
+function openLook(target){
+  lookTarget=target;
+  const c=getHomeCustom();
+  const data = target==='card' ? c.cardBg : c.pageBg;
+  $('lookTitle').textContent = target==='card' ? '更换卡片背景' : '更换页面背景';
+  $('lookPreview').style.backgroundImage = data ? 'url("'+data+'")' : '';
+  $('lookTip').textContent = data ? '当前已使用自定义图片，点「恢复默认」可还原。' : '图片会自动压缩后只保存在本机，不会上传。';
+  $('lookOverlay').hidden=false;
+}
+$('lookClose')?.addEventListener('click',()=>{ $('lookOverlay').hidden=true; });
+$('lookOverlay')?.addEventListener('click',e=>{ if(e.target===$('lookOverlay')) $('lookOverlay').hidden=true; });
+$('lookPick')?.addEventListener('click',()=>{ $('bgFileInput').value=''; $('bgFileInput').click(); });
+$('bgFileInput')?.addEventListener('change',async e=>{
+  const f=e.target.files && e.target.files[0];
+  if(!f) return;
+  try{
+    toast('正在处理图片…');
+    const dataUrl=await compressImage(f, 1600, 0.78);
+    const c=getHomeCustom();
+    if(lookTarget==='card') c.cardBg=dataUrl; else c.pageBg=dataUrl;
+    saveHomeCustom(c);
+    $('lookPreview').style.backgroundImage='url("'+dataUrl+'")';
+    $('lookTip').textContent='已更新，正在应用…';
+    applyCustomStyles();
+    $('lookOverlay').hidden=true;
+    toast('背景已更新');
+  }catch(err){ toast('图片处理失败，请换一张试试'); }
+});
+$('lookReset')?.addEventListener('click',()=>{
+  const c=getHomeCustom();
+  if(lookTarget==='card') delete c.cardBg; else delete c.pageBg;
+  saveHomeCustom(c);
+  $('lookPreview').style.backgroundImage='';
+  $('lookTip').textContent='已恢复默认背景。';
+  applyCustomStyles();
+  $('lookOverlay').hidden=true;
+  toast('已恢复默认');
+});
 function loadDataByKey(key){ try{ return JSON.parse(localStorage.getItem(key))||[]; }catch(e){ return []; } }
 
 /* ==================== 日期工具（供其他模块使用） ==================== */
