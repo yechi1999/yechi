@@ -306,17 +306,17 @@ function viewHome(){
   };
   return `
     <div class="home-head">
-      <div class="hh-top"><span class="hh-greeting edit-line" data-edit="greeting" title="点击编辑">${esc(ht.greeting)}</span><span class="hh-time">${timeStr}</span></div>
-      <div class="hh-sub edit-line" data-edit="sub" title="点击编辑">${esc(ht.sub)}</div>
+      <div class="hh-top"><span class="hh-greeting edit-line" contenteditable="true" spellcheck="false" data-edit="greeting" title="点击编辑">${esc(ht.greeting)}</span><span class="hh-time">${timeStr}</span></div>
+      <div class="hh-sub edit-line" contenteditable="true" spellcheck="false" data-edit="sub" title="点击编辑">${esc(ht.sub)}</div>
       <div class="hh-date">${dateStr}</div>
       <button class="page-bg-btn" id="pageBgBtn"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6"/></svg> 更换页面背景</button>
     </div>
 
     <div class="home-brand" id="homeBrand">
-      <div class="hb-emoji edit-line" data-edit="emoji" title="点击编辑">${esc(ht.emoji)}</div>
-      <div class="hb-title edit-line" data-edit="title" title="点击编辑">${esc(ht.title)}</div>
-      <div class="hb-slogan edit-line" data-edit="slogan" title="点击编辑">${esc(ht.slogan)}</div>
-      <div class="hb-desc edit-line" data-edit="desc" title="点击编辑">${esc(ht.desc)}</div>
+      <div class="hb-emoji edit-line" contenteditable="true" spellcheck="false" data-edit="emoji" title="点击编辑">${esc(ht.emoji)}</div>
+      <div class="hb-title edit-line" contenteditable="true" spellcheck="false" data-edit="title" title="点击编辑">${esc(ht.title)}</div>
+      <div class="hb-slogan edit-line" contenteditable="true" spellcheck="false" data-edit="slogan" title="点击编辑">${esc(ht.slogan)}</div>
+      <div class="hb-desc edit-line" contenteditable="true" spellcheck="false" data-edit="desc" title="点击编辑">${esc(ht.desc)}</div>
       <button class="hb-bgbtn" id="cardBgBtn" title="更换卡片背景图"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6"/></svg></button>
     </div>
 
@@ -362,6 +362,19 @@ function bindHome(){
 
   // 行内文字编辑：失焦 / 回车保存，点空白处不换行
   document.querySelectorAll('#stageContent .edit-line').forEach(el=>{
+    // 聚焦时自动全选，手机/电脑直接打字即可替换整行
+    el.addEventListener('focus',()=>{
+      try{
+        const range=document.createRange(); range.selectNodeContents(el);
+        const sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      }catch(e){}
+    });
+    // 禁止粘贴富文本，只保留纯文字
+    el.addEventListener('paste',e=>{
+      e.preventDefault();
+      const txt=(e.clipboardData||window.clipboardData).getData('text');
+      document.execCommand('insertText',false,txt);
+    });
     el.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); el.blur(); } });
     el.addEventListener('blur',()=>{
       const v=el.textContent.replace(/\s+/g,' ').trim();
