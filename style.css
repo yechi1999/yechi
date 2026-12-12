@@ -746,9 +746,9 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 .hb-slogan{font-size:13px;color:#d2547a;font-weight:800;margin-top:3px}
 .hb-desc{font-size:11.5px;color:var(--ink-2);margin-top:6px}
 /* 总览行内可编辑 */
-.edit-line{cursor:text;border-radius:6px;transition:background .15s,box-shadow .15s;-webkit-user-select:text;user-select:text}
+.edit-line{cursor:text;border-radius:6px;transition:background .15s,box-shadow .15s;-webkit-user-select:text;user-select:text;box-shadow:inset 0 -1px 0 rgba(74,59,44,.28)}
 .edit-line:hover{background:rgba(255,255,255,.55);box-shadow:0 0 0 1px dashed var(--ink-3)}
-.edit-line:focus{outline:none;background:rgba(255,255,255,.85);box-shadow:0 0 0 2px var(--brand)}
+.edit-line:focus{outline:none;background:rgba(255,255,255,.95);box-shadow:0 0 0 2px var(--brand)}
 .edit-line:empty:before{content:attr(data-ph);color:var(--ink-3)}
 /* 卡片背景按钮：右上角小图标 */
 .hb-bgbtn{position:absolute;top:12px;right:12px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.8);border:2px solid var(--ink);border-radius:8px;box-shadow:var(--px-shadow-sm);cursor:pointer;padding:0}
