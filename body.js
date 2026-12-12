@@ -181,13 +181,14 @@ function exCell(d, date, list, isToday){
 
 /* ============ 模块二：体重月历 ============ */
 function viewWeight(){
-  const ym = state.weightMonth, days = daysInMonth(ym), slot = state.slot;
+  const ym = state.weightMonth, days = daysInMonth(ym);
   const wmap = {}; D.weights.filter(w=>w.date.startsWith(ym)).forEach(w=>wmap[w.date]=w);
   const allDates = Object.keys(wmap).sort();
+  // 早晚合并：同一格同时显示两个数值；增减差值与统计统一以「早上」为准（空腹更标准）
   const diffMap = {};
   let prev = null;
   allDates.forEach(d=>{
-    const v = parseFloat(wmap[d][slot]);
+    const v = parseFloat(wmap[d].morning);
     if(!isNaN(v)){ diffMap[d] = prev===null ? null : +(v-prev).toFixed(1); prev = v; }
   });
   const firstDow = (new Date(ym+'-01T00:00:00').getDay()+6)%7;
@@ -196,27 +197,31 @@ function viewWeight(){
   for(let d=1;d<=days;d++){
     const date = ym+'-'+String(d).padStart(2,'0');
     const w = wmap[date]||{};
-    const val = w[slot]!==''&&w[slot]!=null ? w[slot] : '';
+    const am = w.morning!==''&&w.morning!=null ? w.morning : '';
+    const pm = w.evening!==''&&w.evening!=null ? w.evening : '';
+    const has = am!==''||pm!=='';
     const dif = diffMap[date];
     const period = !!w.period;
     let difHtml = '';
-    if(val!=='' && dif!==null && !isNaN(dif)){
+    if(am!=='' && dif!==null && !isNaN(dif)){
       const cls = dif>0?'up':dif<0?'down':'flat';
       difHtml = `<span class="wc-diff ${cls}">${dif>0?'+':''}${dif.toFixed(1)}</span>`;
     }
-    cells += `<button class="wcell ${date===todayStr()?'today':''} ${period?'period':''} ${val!==''?'has':''}" data-wday="${date}">
-      <span class="wc-num">${d}</span>
-      <span class="wc-val">${val!==''?esc(val):''}</span>
+    const pairHtml = has
+      ? `<span class="wc-pair">${am!==''?`<span class="wcp am"><i>早</i>${esc(am)}</span>`:''}${pm!==''?`<span class="wcp pm"><i>晚</i>${esc(pm)}</span>`:''}</span>`
+      : `<span class="wc-val"></span>`;
+    cells += `<button class="wcell ${date===todayStr()?'today':''} ${period?'period':''} ${has?'has':''}" data-wday="${date}">
+      <span class="wc-dnum">${d}</span>
+      ${pairHtml}
       ${difHtml}
     </button>`;
   }
-  const vals = allDates.map(d=>parseFloat(wmap[d][slot])).filter(v=>!isNaN(v));
+  const vals = allDates.map(d=>parseFloat(wmap[d].morning)).filter(v=>!isNaN(v));
   const diffs = allDates.map(d=>diffMap[d]).filter(v=>v!==null&&v!==undefined&&!isNaN(v));
   const upDays = diffs.filter(v=>v>0).length, downDays = diffs.filter(v=>v<0).length;
   const max = vals.length?Math.max(...vals).toFixed(1):'—', min = vals.length?Math.min(...vals).toFixed(1):'—';
   const change = vals.length>=2 ? (vals[vals.length-1]-vals[0]) : null;
   const changeHtml = change===null?'—':`<span class="${change>0?'up':change<0?'down':''}">${change>0?'+':''}${change.toFixed(1)}</span>`;
-  const slotName = slot==='morning'?'早上':'晚上';
   return `
   <section class="fit-block" id="blockWeight">
     <div class="fit-head">
@@ -229,13 +234,6 @@ function viewWeight(){
       </div>
     </div>
     ${periodCardHtml()}
-    <div class="wslot-bar">
-      <div class="segmented" id="wSlotSeg">
-        <button type="button" class="seg ${slot==='morning'?'active':''}" data-slot="morning">早上</button>
-        <button type="button" class="seg ${slot==='evening'?'active':''}" data-slot="evening">晚上</button>
-      </div>
-      <span class="wslot-hint">当前：${slotName}体重</span>
-    </div>
     <div class="wcal-wrap">
       <div class="wcal-head"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
       <div class="wcal">${cells}</div>
@@ -249,7 +247,7 @@ function viewWeight(){
       <div class="stat-box"><div class="s-label">最小体重</div><div class="s-val">${min}<small> kg</small></div></div>
       <div class="stat-box"><div class="s-label">体重变化</div><div class="s-val">${changeHtml}<small> kg</small></div></div>
     </div>
-    <div style="font-size:11px;color:var(--ink-3);margin:10px 2px 0">点日期记录早晚体重 · 点「设为经期第一天」自动标记后5天</div>
+    <div style="font-size:11px;color:var(--ink-3);margin:10px 2px 0">每格同时显示早/晚体重 · 增减与统计以早上为准 · 点日期可编辑</div>
   </section>`;
 }
 
@@ -326,7 +324,6 @@ function bindFitness(root){
   root.querySelectorAll('[data-exday]').forEach(el=>el.addEventListener('click',()=>openDayEx(el.dataset.exday)));
   root.querySelectorAll('[data-exview]').forEach(el=>el.addEventListener('click',()=>{ state.exView=el.dataset.exview; refresh(); }));
   root.querySelectorAll('[data-wday]').forEach(el=>el.addEventListener('click',()=>openWeightForm(el.dataset.wday)));
-  root.querySelectorAll('#wSlotSeg [data-slot]').forEach(el=>el.addEventListener('click',()=>{ state.slot=el.dataset.slot; refresh(); }));
   root.querySelectorAll('[data-mtype]').forEach(el=>el.addEventListener('click',e=>{ if(e.target.dataset.addtype) return; state.chartType=el.dataset.mtype; refresh(); }));
   root.querySelectorAll('[data-addtype]').forEach(el=>el.addEventListener('click',e=>{ e.stopPropagation(); openMeasureForm(el.dataset.addtype); }));
   root.querySelectorAll('[data-mview]').forEach(el=>el.addEventListener('click',()=>{ state.measureView=el.dataset.mview; refresh(); }));
