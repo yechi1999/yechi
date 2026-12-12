@@ -272,15 +272,6 @@ function importFromRows(wb){
   save(); if(container) render(); return true;
 }
 function getSummary(){ return {total:DATA.habits.reduce((s,h)=>s+(h.checks||[]).length,0),projects:DATA.habits.length}; }
-function demo(){
-  const t=todayStr();
-  DATA={habits:[
-    {id:bid(),name:'早起',emoji:'🌅',color:COLORS[5],desc:'早睡早起精神好',category:'健康',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,times:1,reminder:'07:00',start:dateAdd(t,-6),checks:[dateAdd(t,-6),dateAdd(t,-5),dateAdd(t,-4),dateAdd(t,-3),dateAdd(t,-2),dateAdd(t,-1)]},
-    {id:bid(),name:'喝水',emoji:'💧',color:COLORS[4],desc:'每天喝够 8 杯水',category:'健康',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,times:1,reminder:'',start:dateAdd(t,-3),checks:[dateAdd(t,-3),dateAdd(t,-2),dateAdd(t,-1)]},
-    {id:bid(),name:'阅读',emoji:'📚',color:COLORS[3],desc:'每天读 20 分钟',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,times:1,reminder:'21:00',start:dateAdd(t,-2),checks:[dateAdd(t,-2),dateAdd(t,-1)]}
-  ],categories:['健康']};
-  save(); if(container) render(); toast('习惯示例已加载');
-}
 function clearAll(){ if(!confirm('确定清空全部习惯和打卡记录？建议先导出备份。')) return; DATA={habits:[],categories:[]}; save(); if(container) render(); toast('已清空'); }
-window.HabitModule={renderInto,exportRows,importFromRows,getSummary,demo,clearAll};
+window.HabitModule={renderInto,exportRows,importFromRows,getSummary,clearAll};
 })();
