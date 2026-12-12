@@ -217,7 +217,7 @@
         'savings_workbench_v1','expense_workbench_v1',
         'custom_cats_savings_v1','custom_cats_expense_v1',
         'body_workbench_v1','habit_workbench_v1','todo_workbench_v1',
-        'wish_workbench_v1','monthly_savings_v1',
+        'wish_workbench_v1','countdown_workbench_v1','monthly_savings_v1',
         'checkin_workbench_v1','ck_migrated_v1'];
       for(var i=0;i<keys.length;i++){ try{ localStorage.removeItem(keys[i]); }catch(e){} }
       localStorage.setItem('wb_data_cleared_v1','1');
@@ -227,12 +227,14 @@
 </script>
 <script src="./xlsx.full.min.js"></script>
 <script src="./tesseract.min.js"></script>
+<script src="./lunar.js"></script>
 <script src="./body.js"></script>
 <script src="./coach.js"></script>
 <script src="./fortune.js"></script>
 <script src="./habit.js"></script>
 <script src="./todo.js"></script>
 <script src="./wish.js"></script>
+<script src="./countdown.js"></script>
 <script src="./monthly.js"></script>
 <script src="./app.js"></script>
 </body>
