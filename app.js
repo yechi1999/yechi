@@ -420,7 +420,7 @@ function renderLedgerList(){
   const sum=list.reduce((s,r)=>s+(+r.amount||0),0);
   let html=`<div class="list-meta">共 ${list.length} 笔 · 合计 ${fmt(sum)}</div>`;
   if(ledgerRecords.length===0){
-    html+=`<div class="empty-state"><svg viewBox="0 0 24 24"><path d="M4 7h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7zM4 7l2-3h12l2 3M9 11v6m6-6v6"/></svg><p>还没有记录</p><button class="text-btn" data-emptyadd>添加第一笔</button><button class="text-btn" style="color:var(--ink-3);font-weight:400" data-emptydemo>或加载示例数据</button></div>`;
+    html+=`<div class="empty-state"><svg viewBox="0 0 24 24"><path d="M4 7h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7zM4 7l2-3h12l2 3M9 11v6m6-6v6"/></svg><p>还没有记录</p><button class="text-btn" data-emptyadd>添加第一笔</button></div>`;
   } else if(list.length===0){
     html+=`<div class="empty-state"><p>没有符合条件的记录</p></div>`;
   } else {
@@ -438,7 +438,6 @@ function renderLedgerList(){
   }
   box.innerHTML=html;
   const ea=box.querySelector('[data-emptyadd]'); if(ea) ea.addEventListener('click',()=>openForm());
-  const ed=box.querySelector('[data-emptydemo]'); if(ed) ed.addEventListener('click',()=>{ loadDemo(); render(); toast('示例数据已加载'); });
   box.querySelectorAll('.record').forEach(el=>el.addEventListener('click',()=>openForm(el.dataset.id)));
 }
 function bindLedger(){
@@ -680,15 +679,6 @@ $('setCheckUpdate').addEventListener('click',async()=>{
     toast('检查失败，请检查网络后重试');
   }
 });
-$('setDemoAll').addEventListener('click',()=>{
-  $('settingsOverlay').hidden=true;
-  if(view==='savings'||view==='expense'){ loadDemo(); if(view==='savings'&&window.MonthlyModule) window.MonthlyModule.demo(); render(); toast('示例数据已加载'); }
-  else if(view==='fitness' && window.BodyModule){ window.BodyModule.demo(); }
-  else if(view==='habit' && window.HabitModule){ window.HabitModule.demo(); }
-  else if(view==='todo' && window.TodoModule){ window.TodoModule.demo(); }
-  else if(view==='wish' && window.WishModule){ window.WishModule.demo(); }
-  else toast('请到具体台账页加载示例');
-});
 $('setClearCur').addEventListener('click',()=>{
   $('settingsOverlay').hidden=true;
   if(view==='savings'||view==='expense'){
@@ -773,25 +763,6 @@ function normDate(v){
   if(!isNaN(d)) return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   return '';
 }
-function loadDemo(){
-  const demo=ledgerId==='savings'?[
-    {owner:'personal',category:'定期存款',amount:23000,platform:'招商',start:'2024-03-01',maturity:'2027-03-01',note:'定期'},
-    {owner:'personal',category:'债券-稳健',amount:90664.88,platform:'稳利财',start:'2025-01-10',note:'每月更新'},
-    {owner:'personal',category:'基金/理财',amount:59680,platform:'',start:'2026-01-01',note:'2026年度存款合计'},
-    {owner:'personal',category:'公积金',amount:56848.12,platform:'',start:'',note:'每月更新'},
-    {owner:'personal',category:'实体黄金',amount:110000,platform:'',start:'',quantity:'140.09克',note:'五金111+手链6.09+大金链30',goldPrice:785.2},
-    {owner:'family',category:'大额存单',amount:600000,platform:'建行',start:'2024-08-29',maturity:'2028-09-29',note:'62万7900元'},
-    {owner:'family',category:'大额存单',amount:405000,platform:'招商',start:'2024-04-09',maturity:'2027-04-09',note:'40.5万'}
-  ]:[
-    {owner:'personal',category:'餐饮',amount:38,merchant:'午餐',payMethod:'微信',date:todayStr(),note:''},
-    {owner:'family',category:'买菜',amount:126.5,merchant:'超市',payMethod:'支付宝',date:todayStr(),note:'周末采购'},
-    {owner:'personal',category:'交通',amount:20,merchant:'地铁',payMethod:'支付宝',date:shiftDate(todayStr(),-1),note:''},
-    {owner:'family',category:'居住',amount:2800,merchant:'房租',payMethod:'银行卡',date:todayStr().slice(0,8)+'01',note:'房租'}
-  ];
-  demo.forEach((d,i)=>ledgerRecords.push({id:uid(),created:Date.now()+i,...d}));
-  saveLedger();
-}
-
 /* ==================== PWA & 启动 ==================== */
 // 一次性清理旧打卡数据（已由「习惯打卡/待办」取代）
 try{ localStorage.removeItem('checkin_workbench_v1'); localStorage.removeItem('ck_migrated_v1'); }catch(e){}
