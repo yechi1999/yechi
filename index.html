@@ -150,7 +150,6 @@
         <div class="group-title">数据管理</div>
         <button class="setting-item" id="setExportAll"><span>导出全部数据（Excel 多表）</span><svg viewBox="0 0 24 24" class="chev"><path d="M9 18l6-6-6-6"/></svg></button>
         <button class="setting-item" id="setImportAll"><span>从 Excel 导入全部</span><svg viewBox="0 0 24 24" class="chev"><path d="M9 18l6-6-6-6"/></svg></button>
-        <button class="setting-item" id="setDemoAll"><span>加载示例数据（当前页）</span><svg viewBox="0 0 24 24" class="chev"><path d="M9 18l6-6-6-6"/></svg></button>
         <button class="setting-item danger-text" id="setClearCur"><span>清空当前页数据</span><svg viewBox="0 0 24 24" class="chev"><path d="M9 18l6-6-6-6"/></svg></button>
       </div>
       <div class="settings-group" id="goldSettingsGroup">
@@ -188,6 +187,24 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
 
+<script>
+/* 一次性清空全部本地数据：让工作台从干净空状态开始。
+   用标记确保只执行一次，之后用户录入的数据会正常保留。 */
+(function(){
+  try{
+    if(!localStorage.getItem('wb_data_cleared_v1')){
+      var keys=['workbench_current_view_v1','gold_price_v1','money_visible_v1',
+        'savings_workbench_v1','expense_workbench_v1',
+        'custom_cats_savings_v1','custom_cats_expense_v1',
+        'body_workbench_v1','habit_workbench_v1','todo_workbench_v1',
+        'wish_workbench_v1','monthly_savings_v1',
+        'checkin_workbench_v1','ck_migrated_v1'];
+      for(var i=0;i<keys.length;i++){ try{ localStorage.removeItem(keys[i]); }catch(e){} }
+      localStorage.setItem('wb_data_cleared_v1','1');
+    }
+  }catch(e){}
+})();
+</script>
 <script src="./xlsx.full.min.js"></script>
 <script src="./tesseract.min.js"></script>
 <script src="./body.js"></script>
