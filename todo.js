@@ -152,17 +152,7 @@ function importFromRows(wb){
   save(); if(container) render(); return true;
 }
 function getSummary(){ return {total:DATA.items.filter(t=>t.done).length,projects:DATA.items.filter(t=>!t.done).length}; }
-function demo(){
-  const t=todayStr();
-  DATA={items:[
-    {id:bid(),text:'点击圆圈完成待办',emoji:'✍️',category:'',done:false,doneTime:'',created:t+' 11:30'},
-    {id:bid(),text:'点击右上角日历，查看已完成的待办',emoji:'📝',category:'',done:false,doneTime:'',created:t+' 11:31'},
-    {id:bid(),text:'买菜',emoji:'🛒',category:'生活',done:true,doneTime:t+' 10:20',created:t+' 09:00'},
-    {id:bid(),text:'给妈妈打电话',emoji:'📞',category:'生活',done:true,doneTime:dateAddLocal(t,-1)+' 20:15',created:dateAddLocal(t,-1)+' 18:00'}
-  ],categories:['生活']};
-  save(); if(container) render(); toast('待办示例已加载');
-}
 function dateAddLocal(s,n){ const d=new Date(s+'T00:00:00'); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
 function clearAll(){ if(!confirm('确定清空全部待办？建议先导出备份。')) return; DATA={items:[],categories:[]}; save(); if(container) render(); toast('已清空'); }
-window.TodoModule={renderInto,exportRows,importFromRows,getSummary,demo,clearAll};
+window.TodoModule={renderInto,exportRows,importFromRows,getSummary,clearAll};
 })();
