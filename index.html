@@ -137,6 +137,25 @@
   </div>
 </div>
 
+<!-- 外观 / 背景设置弹层 -->
+<div class="overlay" id="lookOverlay" hidden>
+  <div class="sheet sheet-sm" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="lookTitle">更换背景</h2>
+      <button class="icon-btn close" id="lookClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="look-body">
+      <div class="look-preview" id="lookPreview"></div>
+      <p class="look-tip" id="lookTip">图片会自动压缩后只保存在本机，不会上传。</p>
+      <div class="look-actions">
+        <button class="btn solid" id="lookPick">上传图片</button>
+        <button class="btn ghost" id="lookReset">恢复默认</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- 设置弹层 -->
 <div class="overlay" id="settingsOverlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true">
@@ -179,13 +198,14 @@
           <p>清除浏览器数据或换手机会丢失，请<strong>定期导出 Excel 备份</strong>。</p>
         </div>
       </div>
-      <div class="app-version">也吃工作台 · v4.1 · 纯本地运行</div>
+      <div class="app-version">也吃工作台 · v4.2 · 纯本地运行</div>
     </div>
   </div>
 </div>
 
 <div class="toast" id="toast"></div>
 <input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
+<input type="file" id="bgFileInput" accept="image/*" hidden>
 
 <script>
 /* 一次性清空全部本地数据：让工作台从干净空状态开始。
