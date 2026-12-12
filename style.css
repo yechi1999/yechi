@@ -309,15 +309,21 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .wcal-head span{text-align:center;font-size:11px;color:var(--ink-3);font-weight:600;padding:4px 0}
 .wcal-head span:nth-child(1),.wcal-head span:nth-child(7){color:var(--brand)}
 .wcal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
-.wcell{aspect-ratio:1/1.32;border-radius:9px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;min-width:0;position:relative}
+.wcell{aspect-ratio:1/1.42;border-radius:9px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px 1px;min-width:0;position:relative}
 .wcell.blank{background:transparent}
 .wcell.we{background:#f7f4ee}
 .wcell.has{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
 .wcell:active{background:var(--brand-soft)}
-.wc-num{font-size:11px;color:var(--ink-2);font-weight:600;line-height:1.2;min-width:20px;text-align:center;border-radius:10px}
-.wcell.period .wc-num{background:#f3a8bd;color:#fff}
+.wc-num,.wc-dnum{font-size:11px;color:var(--ink-2);font-weight:600;line-height:1.2;min-width:20px;text-align:center;border-radius:10px}
+.wcell.period .wc-num,.wcell.period .wc-dnum{background:#f3a8bd;color:#fff}
 .wc-val{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}
-.wc-diff{font-size:9.5px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1}
+/* 早晚合并同格显示 */
+.wc-pair{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;margin-top:1px}
+.wcp{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap;letter-spacing:-.2px}
+.wcp i{font-style:normal;font-size:8.5px;font-weight:600;opacity:.7;margin-right:1px}
+.wcp.am{color:var(--brand)}
+.wcp.pm{color:var(--ink-3)}
+.wc-diff{font-size:9.5px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:1px}
 .wc-diff.up,.s-val.up{color:var(--danger)}
 .wc-diff.down,.s-val.down{color:var(--personal)}
 .wc-diff.flat{color:var(--ink-3)}
@@ -1034,7 +1040,7 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 /* ============ v7 日历「今天」高亮标记 ============ */
 /* 体重月历：今天用品牌色实框 + 数字圆底强调 */
 .wcell.today{box-shadow:inset 0 0 0 2px var(--brand) !important}
-.wcell.today .wc-num{background:var(--brand);color:#fff;font-weight:800}
+.wcell.today .wc-num,.wcell.today .wc-dnum{background:var(--brand);color:#fff;font-weight:800}
 /* 运动日历：今天用品牌色实框 + 数字圆底强调 */
 .ex-cell.today{box-shadow:inset 0 0 0 2px var(--brand) !important}
 .ex-cell.today .ex-dnum{background:var(--brand);color:#fff;font-weight:800;border-radius:10px;min-width:20px;text-align:center}
