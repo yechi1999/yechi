@@ -15,37 +15,7 @@ function toast(msg){ if(window.__wbToast) window.__wbToast(msg); }
 function $(id){ return document.getElementById(id); }
 
 /* ---------- 数据 ---------- */
-function seed(){
-  const rows=[];
-  const add=(year,month,amount,note)=>rows.push({id:bid(),year:String(year),month:Number(month),amount:Number(amount),note:note||''});
-  // 2026（截图 1–11 月）
-  add(2026,1,9000,'老莫5000');
-  add(2026,2,11200,'老莫家6000 爸爸2000');
-  add(2026,3,15180,'爸爸880 奖金');
-  add(2026,4,4700,'');
-  add(2026,5,2200,'');
-  add(2026,6,800,'');
-  add(2026,7,500,'稳利财盈利结算 300+200');
-  add(2026,8,2000,'');
-  add(2026,9,2900,'债券712.37+定期53.3');
-  add(2026,10,7600,'定期527.3');
-  add(2026,11,3600,'定期19.5');
-  // 2025（截图 2–12 月）
-  add(2025,2,18240,'');
-  add(2025,3,2000,'');
-  add(2025,4,3000,'');
-  add(2025,5,1000,'');
-  add(2025,6,2175,'');
-  add(2025,7,2105,'');
-  add(2025,8,8800,'');
-  add(2025,9,3345,'');
-  add(2025,10,400,'');
-  add(2025,11,4000,'');
-  add(2025,12,5400,'利息结算1400');
-  // 2024（截图只有全年合计，无月度明细）
-  add(2024,0,33000,'全年合计（原表无月度明细）');
-  return {rows};
-}
+function seed(){ return {rows:[]}; }
 function load(){
   try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&Array.isArray(d.rows)) return d; }catch(e){}
   const s=seed(); localStorage.setItem(KEY,JSON.stringify(s)); return s;
@@ -232,11 +202,10 @@ function importFromRows(wb){
   DATA={rows:out}; save(); ui.year=years()[0]||thisYear(); if(container) render();
   return true;
 }
-function demo(){ DATA=seed(); ui.year=years()[0]||thisYear(); save(); if(container) render(); toast('示例数据已加载'); }
 function clearAll(){
   if(!confirm('确定清空全部每月实存记录？建议先导出备份。')) return;
   DATA={rows:[]}; save(); if(container) render(); toast('已清空');
 }
 
-window.MonthlyModule={ renderInto, getSummary, exportRows, importFromRows, demo, clearAll };
+window.MonthlyModule={ renderInto, getSummary, exportRows, importFromRows, clearAll };
 })();
