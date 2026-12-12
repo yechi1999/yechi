@@ -130,6 +130,7 @@ const NAV = [
   {id:'habit', name:'习惯', icon:'<svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4M4 5h16v14H4z"/></svg>'},
   {id:'todo', name:'待办', icon:'<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>'},
   {id:'wish', name:'愿望', icon:'<svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>'},
+  {id:'countdown', name:'倒计时', icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>'},
   {id:'savings', name:'存款', icon:'<svg viewBox="0 0 24 24"><path d="M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM3 7l2-3h14l2 3M9 13h6"/></svg>'},
   {id:'expense', name:'花销', icon:'<svg viewBox="0 0 24 24"><path d="M12 3v18M8 7h7a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h7"/></svg>'},
   {id:'fitness', name:'身材', icon:'<svg viewBox="0 0 24 24"><path d="M6 9v6M18 9v6M3 11v2M21 11v2M6 12h12"/></svg>'}
@@ -266,6 +267,10 @@ function render(){
     stage.innerHTML='<div id="wishPanel"></div>';
     if(window.WishModule) window.WishModule.renderInto($('wishPanel'));
   }
+  else if(view==='countdown'){
+    stage.innerHTML='<div id="countdownPanel"></div>';
+    if(window.CountdownModule) window.CountdownModule.renderInto($('countdownPanel'));
+  }
   else if(view==='savings'||view==='expense'){ stage.innerHTML = viewLedger(); bindLedger(); }
   else if(view==='fitness'){
     stage.innerHTML = `<div id="fitnessPanel"></div>`;
@@ -292,6 +297,7 @@ function viewHome(){
   const hb = window.HabitModule ? window.HabitModule.getSummary() : {total:0,projects:0};
   const td = window.TodoModule ? window.TodoModule.getSummary() : {total:0,projects:0};
   const wish = window.WishModule ? window.WishModule.getSummary() : {total:0,done:0};
+  const cdNear = window.CountdownModule ? window.CountdownModule.getNearest() : null;
   const vis = moneyVisible();
   const M=v=>vis?fmt(v):'¥••••••';
   const eye=vis?'<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>':'<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.7M6.6 6.6C3.8 8.3 2 12 2 12s3.5 7 10 7a10.7 10.7 0 0 0 4-.7"/></svg>';
@@ -349,6 +355,7 @@ function viewHome(){
       <div class="ov-card"><div class="oc-top">${CAT_ICON['养老金']||defaultIcon()} 最新体重</div><div class="oc-val">${bs.latestWeight}<small> kg</small></div><div class="oc-hint">${bs.latestDate?bs.latestDate+' 记录':'暂无记录'}</div></div>
       <div class="ov-card"><div class="oc-top">${CAT_ICON['交通']||defaultIcon()} 本月消耗</div><div class="oc-val">${num(bs.exKcal||0)}<small> 千卡</small></div><div class="oc-hint">运动 ${bs.exDays} 天</div></div>
       <div class="ov-card" data-go="wish"><div class="oc-top">${NAV.find(n=>n.id==='wish').icon} 已完成心愿</div><div class="oc-val">${wish.done}<small> / ${wish.total} 个</small></div><div class="oc-hint">慢慢实现就好 ✨</div></div>
+      <div class="ov-card cd-ov-card ${cdNear?cdNear.cls:''}" data-go="countdown"><div class="oc-top">${NAV.find(n=>n.id==='countdown').icon} 最近的日子</div><div class="oc-val">${cdNear?esc(cdNear.name):'暂无'}<small>${cdNear?esc(cdNear.text):''}</small></div><div class="oc-hint">${cdNear?'点击查看全部倒计时 📅':'去添加一个重要日子 ✨'}</div></div>
     </div>
   `;
 }
@@ -844,6 +851,7 @@ $('setClearCur').addEventListener('click',()=>{
   else if(view==='habit' && window.HabitModule){ window.HabitModule.clearAll(); }
   else if(view==='todo' && window.TodoModule){ window.TodoModule.clearAll(); }
   else if(view==='wish' && window.WishModule){ window.WishModule.clearAll(); }
+  else if(view==='countdown' && window.CountdownModule){ window.CountdownModule.clearAll(); }
   else toast('总览页无需清空');
 });
 
@@ -865,6 +873,8 @@ function exportAll(){
   if(window.TodoModule) window.TodoModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
   // 愿望清单
   if(window.WishModule) window.WishModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
+  // 倒计时
+  if(window.CountdownModule) window.CountdownModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
   XLSX.writeFile(wb,'我的工作台_'+todayStr()+'.xlsx');
   toast('已导出 '+wb.SheetNames.length+' 张表');
 }
@@ -902,6 +912,8 @@ $('fileInput').addEventListener('change',e=>{
       if(window.TodoModule && wb.Sheets['待办']) window.TodoModule.importFromRows(wb);
       // 愿望清单
       if(window.WishModule) window.WishModule.importFromRows(wb);
+      // 倒计时
+      if(window.CountdownModule) window.CountdownModule.importFromRows(wb);
       ledgerRecords=loadLedger();
       $('settingsOverlay').hidden=true;
       render(); toast('导入完成');
