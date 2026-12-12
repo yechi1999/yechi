@@ -21,6 +21,9 @@
   --safe-t:env(safe-area-inset-top,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* 禁止安卓浏览器/国产浏览器自动放大网页文字（Text Autosizing），
+   否则小屏上字号会被自作主张放大，导致排版撑破、元素重叠 */
+html{-webkit-text-size-adjust:100% !important;text-size-adjust:100% !important;-moz-text-size-adjust:100% !important}
 html,body{margin:0;padding:0;height:100%}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
@@ -54,7 +57,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .rail-setting svg{width:19px;height:19px}
 .rail-setting:active{background:var(--surface-2)}
 .stage{margin-left:var(--rail-w);flex:1;min-width:0;min-height:100vh;min-height:100dvh}
-.stage-inner{padding:calc(var(--safe-t) + 18px) 16px calc(28px + var(--safe-b));max-width:640px;margin:0 auto}
+.stage-inner{padding:calc(var(--safe-t) + 18px) 16px calc(96px + var(--safe-b));max-width:640px;margin:0 auto}
 
 /* ============ 通用头部 ============ */
 .view-head{margin-bottom:16px}
