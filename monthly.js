@@ -22,11 +22,8 @@ function load(){
 }
 function save(){ localStorage.setItem(KEY,JSON.stringify(DATA)); }
 function years(){ return Array.from(new Set(DATA.rows.map(r=>r.year))).sort((a,b)=>b.localeCompare(a)); }
-/* 本年净新增 = 总额 - 上年结转本金（续存时本金不重复计入本年） */
-function netOf(r){ return (+r.amount||0)-(+r.carry||0); }
-function yearTotal(y){ return DATA.rows.filter(r=>r.year===y).reduce((s,r)=>s+netOf(r),0); }
-function grandTotal(){ return DATA.rows.reduce((s,r)=>s+netOf(r),0); }
-function carryTotal(){ return DATA.rows.reduce((s,r)=>s+(+r.carry||0),0); }
+function yearTotal(y){ return DATA.rows.filter(r=>r.year===y).reduce((s,r)=>s+(+r.amount||0),0); }
+function grandTotal(){ return DATA.rows.reduce((s,r)=>s+(+r.amount||0),0); }
 function monthLabel(m){ return Number(m)===0?'全年':Number(m)+'月'; }
 
 /* ---------- 渲染 ---------- */
@@ -50,9 +47,9 @@ function render(){
       <div class="msp-hero">
         <div class="msp-hero-label">累计实存总额</div>
         <div class="msp-hero-amount">${fmt(total)}</div>
-        <div class="msp-hero-sub">${ys.length} 个年份 · ${DATA.rows.length} 条记录${carryTotal()>0?' · 已扣除结转本金 '+fmt(carryTotal()):''}</div>
+        <div class="msp-hero-sub">${ys.length} 个年份 · ${DATA.rows.length} 条记录</div>
       </div>
-      <div class="msp-sec-title"><span>每年统计</span><em>续存本金归原年，仅计新增</em></div>
+      <div class="msp-sec-title"><span>每年统计</span></div>
       <div class="msp-years-sum">
         ${ys.map(y=>`
           <button class="msp-year-row ${y===ui.year?'active':''}" data-msp-year="${y}">
@@ -71,7 +68,6 @@ function render(){
             <span class="msp-month-tag ${r.month===0?'full':''}">${monthLabel(r.month)}</span>
             <span class="msp-month-main">
               <b>${fmt(r.amount)}</b>
-              ${(+r.carry>0)?`<em class="msp-carry">含结转本金 ${fmt(r.carry)} · 本年新增 ${fmt(netOf(r))}</em>`:''}
               ${r.note?`<em>${esc(r.note)}</em>`:''}
             </span>
             <button class="msp-row-edit" data-msp-edit="${r.id}" aria-label="编辑"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
@@ -115,7 +111,6 @@ function ensureOverlay(){
           ${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}月</option>`).join('')}
         </select></div>
         <div class="field"><label>存入总额 <span class="req">*</span> <span class="unit">元</span></label><input type="number" id="msFAmount" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
-        <div class="field"><label>上年结转本金 <span class="unit">元 · 选填</span></label><input type="number" id="msFCarry" inputmode="decimal" step="0.01" min="0" placeholder="0.00"><div class="msp-form-hint">定期到期连本带息续存时填：这里填原来那笔本金，它仍算在原来的年份，本年只计利息等新增部分。</div><div class="msp-net-preview" id="msFNetPreview" hidden></div></div>
         <div class="field"><label>备注</label><input type="text" id="msFNote" placeholder="如：奖金、利息结算1400" maxlength="80"></div>
         <div class="form-actions">
           <button type="button" class="btn danger" id="msFDelete" hidden>删除</button>
@@ -130,14 +125,6 @@ function ensureOverlay(){
   div.addEventListener('click',e=>{ if(e.target===div) closeForm(); });
   $('msFSave').addEventListener('click',saveForm);
   $('msFDelete').addEventListener('click',deleteForm);
-  $('msFAmount').addEventListener('input',updateNetPreview);
-  $('msFCarry').addEventListener('input',updateNetPreview);
-}
-function updateNetPreview(){
-  const a=parseFloat($('msFAmount').value)||0, c=parseFloat($('msFCarry').value)||0;
-  const box=$('msFNetPreview');
-  if(c>0){ box.hidden=false; box.innerHTML=`本年计入新增 <b>${fmt(a-c)}</b> · 结转本金 ${fmt(c)} 留在原年份`; }
-  else box.hidden=true;
 }
 let editing=null;
 function openForm(year,id){
@@ -148,10 +135,8 @@ function openForm(year,id){
   $('msFYear').value=r?r.year:(year||thisYear());
   $('msFMonth').value=r?String(r.month):'1';
   $('msFAmount').value=r?r.amount:'';
-  $('msFCarry').value=r?(r.carry||''):'';
   $('msFNote').value=r?r.note:'';
   $('msFDelete').hidden=!r;
-  updateNetPreview();
   $('msOverlay').hidden=false;
   setTimeout(()=>$('msFAmount').focus(),120);
 }
@@ -160,13 +145,11 @@ function saveForm(){
   const year=String($('msFYear').value).trim();
   const month=Number($('msFMonth').value);
   const amount=parseFloat($('msFAmount').value);
-  const carry=parseFloat($('msFCarry').value)||0;
   const note=$('msFNote').value.trim();
   if(!/^\d{4}$/.test(year)){ toast('请输入四位年份'); return; }
   if(!(amount>0)){ toast('请输入有效金额'); return; }
-  if(carry<0||carry>=amount){ toast('结转本金需小于存入总额'); return; }
-  if(editing){ const r=DATA.rows.find(x=>x.id===editing); if(r) Object.assign(r,{year,month,amount,carry,note}); toast('已更新'); }
-  else { DATA.rows.push({id:bid(),year,month,amount,carry,note}); toast('已记录'); }
+  if(editing){ const r=DATA.rows.find(x=>x.id===editing); if(r) Object.assign(r,{year,month,amount,note}); toast('已更新'); }
+  else { DATA.rows.push({id:bid(),year,month,amount,note}); toast('已记录'); }
   ui.year=year; save(); closeForm(); render();
 }
 function deleteForm(){
@@ -180,10 +163,10 @@ function getSummary(){
   return { total:grandTotal(), years:years().map(y=>({year:y,total:yearTotal(y)})) };
 }
 function exportRows(){
-  const head=['年份','月份','存入总额','备注','上年结转本金'];
+  const head=['年份','月份','存入总额','备注'];
   const rows=DATA.rows.slice().sort((a,b)=>b.year.localeCompare(a.year)||a.month-b.month)
-    .map(r=>[r.year,monthLabel(r.month),+r.amount||0,r.note||'',+r.carry||0]);
-  return [['每月实存',head,rows,[10,10,14,40,14]]];
+    .map(r=>[r.year,monthLabel(r.month),+r.amount||0,r.note||'']);
+  return [['每月实存',head,rows,[10,10,14,40]]];
 }
 function importFromRows(wb){
   if(!wb.Sheets['每月实存']) return false;
@@ -195,9 +178,8 @@ function importFromRows(wb){
     const mLbl=S(r[1]);
     const m=mLbl==='全年'||mLbl==='全年汇总'?0:parseInt(mLbl,10);
     const amount=parseFloat(S(r[2]));
-    const carry=parseFloat(S(r[4]))||0;
     if(!/^\d{4}$/.test(year)||!isFinite(amount)||amount<=0) return;
-    out.push({id:bid(),year,month:isFinite(m)?m:0,amount,carry,note:S(r[3])});
+    out.push({id:bid(),year,month:isFinite(m)?m:0,amount,note:S(r[3])});
   });
   DATA={rows:out}; save(); ui.year=years()[0]||thisYear(); if(container) render();
   return true;
