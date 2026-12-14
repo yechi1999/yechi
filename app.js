@@ -265,6 +265,7 @@ function go(v){
 /* ==================== 主渲染 ==================== */
 function render(){
   const stage = $('stageContent');
+  stage.classList.remove('mm-chat-mode');
   if(view==='home'){ stage.innerHTML = viewHome(); bindHome(); }
   else if(view==='habit'){
     stage.innerHTML='<div id="habitPanel"></div>';
