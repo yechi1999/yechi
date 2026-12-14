@@ -1,215 +1,311 @@
-/* ==================== 自言自语：把碎片念头，说给自己听 ==================== */
+/* ==================== 自言自语：多个笔记 + 每个笔记独立聊天室 ==================== */
 (function(){
 'use strict';
 const KEY='murmur_workbench_v1';
 
-/* 注意：所有常量必须在 DATA=load() 之前定义完成，
-   否则 load()/normalize 若引用尚未初始化的常量会抛错被 catch 吞掉，误把用户数据清空。 */
+/* 所有常量必须在 DATA=load() 之前定义，避免 TDZ 导致读取用户数据报错被吞、误清空。 */
+const BUBBLE_GREEN='#9BE7A0';
 const COLORS=['#F26D6D','#F5A65B','#F2CE5B','#7FC98B','#5FC7CE','#3AA6A6','#5B9BE8','#4A90E2','#8E7CE8','#B08BE0','#E88FB5','#F0A0A0'];
-const DEFAULT_BUBBLE='#9BE7A0'; /* 默认气泡绿，贴近参考 App 的浅绿对话气泡 */
+const BG_PRESETS=[
+  {k:'default',n:'默认',v:''},
+  {k:'paper',n:'米纸',v:'linear-gradient(180deg,#fbf7ef,#f4eee1)'},
+  {k:'mint',n:'薄荷',v:'linear-gradient(180deg,#eaf7f0,#dcf0e6)'},
+  {k:'sky',n:'天空',v:'linear-gradient(180deg,#eaf3fb,#dbe9f7)'},
+  {k:'sakura',n:'樱粉',v:'linear-gradient(180deg,#fdeef2,#f8dfe7)'},
+  {k:'lilac',n:'丁香',v:'linear-gradient(180deg,#f1eefb,#e5e0f5)'},
+  {k:'night',n:'夜色',v:'linear-gradient(180deg,#313a4d,#1c2231)'}
+];
 const ICON_GROUPS=[
-  {name:'办公',icons:['📝','📋','📄','📑','🗂️','📁','📊','📈','💼','📌','📎','✏️']},
-  {name:'媒体',icons:['🎬','🎵','🎞️','⏸️','▶️','⏹️','📷','🎧','🎤','🎨','🖼️','🔊']},
+  {name:'办公',icons:['📝','📋','📄','🗂️','📁','📊','📈','💼','📌','📎','✏️','🖨️']},
+  {name:'媒体',icons:['🎬','🎵','🎞️','▶️','⏸️','📷','🎧','🎤','🎨','🖼️','📺','🎮']},
   {name:'生活',icons:['☀️','🌙','🍎','💧','🛒','🏠','💊','🧘','🚭','🧹','💪','🐶']},
-  {name:'常用',icons:['⭐','❤️','✅','❗','❓','💡','🔔','⏰','🎯','🌟','✨','🔥']}
+  {name:'心情',icons:['😀','🥰','🤔','😴','😎','🥳','😭','⭐','❤️','💡','🔥','🌈']}
 ];
 const SYMBOLS=['😀','😂','🥰','😍','🤔','😴','😎','🥳','😭','😤','👍','👏','🙏','💪','🤝','✍️','💬','💭','❤️','💔','⭐','🌟','✨','🔥','💡','🎯','✅','❌','❗','❓','☀️','🌙','🍀','🌈','☕','🍰','🐱','🐶','🚀','🎁'];
 
 let DATA=load();
 let container=null;
-let ui={tab:'notes',filter:'all',group:'all',query:'',searchOpen:false};
-let editing=null, pickIcon='', pickColor=DEFAULT_BUBBLE;
+let ui={screen:'list',tab:'notes',noteId:null,filter:'all',group:'all',query:'',searchOpen:false,todoMode:false};
+let editingNote=null, pickIcon='', pickColor=COLORS[0], pickGroup='';
 
 /* ---------- 工具 ---------- */
-function bid(){ return 'm_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function bid(){ return 'n_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function mid(){ return 'm_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function $(id){ return document.getElementById(id); }
 function toast(msg){ if(window.__wbToast) window.__wbToast(msg); }
 function p2(n){ return String(n).padStart(2,'0'); }
 function nowISO(){ const d=new Date(); return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds()); }
 function todayKey(){ const d=new Date(); return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); }
+function hhmm(t){ return String(t||'').slice(11,16); }
 function dayLabel(day){
   const t=todayKey();
   const y=new Date(); y.setDate(y.getDate()-1);
   const ys=y.getFullYear()+'-'+p2(y.getMonth()+1)+'-'+p2(y.getDate());
   if(day===t) return day.slice(5).replace('-','/')+' 今天';
   if(day===ys) return day.slice(5).replace('-','/')+' 昨天';
-  const [Y,M,D]=day.split('-');
-  if(Y===String(new Date().getFullYear())) return M+'/'+D;
-  return Y+'/'+M+'/'+D;
+  const parts=day.split('-');
+  if(parts[0]===String(new Date().getFullYear())) return parts[1]+'/'+parts[2];
+  return day;
 }
+function bgCss(bg){
+  if(!bg) return '';
+  if(bg.indexOf('data:image')===0) return 'url("'+bg+'") center/cover no-repeat';
+  const pre=BG_PRESETS.find(p=>p.k===bg);
+  if(pre) return pre.v;
+  if(/^linear-gradient|^#|^rgb/.test(bg)) return bg;
+  return '';
+}
+function curNote(){ return DATA.notes.find(n=>n.id===ui.noteId)||null; }
 
-/* ---------- 持久化（安全读取，异常不静默覆盖用户数据） ---------- */
+/* ---------- 持久化（安全读取 + 旧数据迁移） ---------- */
+function normalize(d){
+  const out={notes:[],groups:[]};
+  out.groups=Array.isArray(d.groups)?d.groups.slice():[];
+  // 旧结构：扁平 items -> 归入一个默认笔记，避免丢失
+  const oldItems=Array.isArray(d.items)?d.items:[];
+  const notes=Array.isArray(d.notes)?d.notes:[];
+  if(oldItems.length && !notes.length){
+    notes.push({id:bid(),name:'自言自语',desc:'',icon:'🐣',color:COLORS[0],group:'',bg:'',fav:false,unread:0,created:nowISO(),updated:nowISO(),
+      msgs:oldItems.map(x=>({id:mid(),text:String(x.text||''),time:x.time||nowISO(),type:x.system?'sys':'me',todo:!!x.todo,done:!!x.done,icon:x.icon||'',color:x.color||BUBBLE_GREEN})).filter(m=>m.text)});
+  }
+  out.notes=notes.filter(n=>n&&typeof n==='object').map(n=>({
+    id:n.id||bid(), name:String(n.name||'未命名笔记'), desc:String(n.desc||''),
+    icon:String(n.icon||'📝'), color:n.color||COLORS[0], group:String(n.group||''),
+    bg:String(n.bg||''), fav:!!n.fav, unread:+n.unread||0,
+    created:n.created||nowISO(), updated:n.updated||nowISO(),
+    msgs:(Array.isArray(n.msgs)?n.msgs:[]).filter(m=>m&&m.text).map(m=>({
+      id:m.id||mid(), text:String(m.text||''), time:m.time||nowISO(),
+      type:m.type==='sys'?'sys':'me', todo:!!m.todo, done:!!m.done,
+      icon:String(m.icon||''), color:m.color||BUBBLE_GREEN
+    }))
+  }));
+  return out;
+}
 function load(){
   const raw=localStorage.getItem(KEY);
   if(raw){
     try{
       const d=JSON.parse(raw);
-      if(d && Array.isArray(d.items)){
-        d.groups=Array.isArray(d.groups)?d.groups:[];
-        d.items.forEach(it=>{
-          if(!it.id) it.id=bid();
-          if(!it.color) it.color=DEFAULT_BUBBLE;
-          if(it.icon==null) it.icon='';
-          if(it.desc==null) it.desc='';
-        });
-        return d;
+      if(d && (Array.isArray(d.notes)||Array.isArray(d.items))){
+        const n=normalize(d);
+        try{ localStorage.setItem(KEY,JSON.stringify(n)); }catch(e){} // 回写规范化/迁移后的结构
+        return n;
       }
     }catch(e){}
-    // 存在原始数据但无法识别：先备份，再从空开始，绝不静默覆盖
     try{ localStorage.setItem(KEY+'_backup_'+Date.now(),raw); }catch(e){}
   }
-  const s={items:[],groups:[]};
+  const s={notes:[],groups:[]};
   try{ localStorage.setItem(KEY,JSON.stringify(s)); }catch(e){}
   return s;
 }
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(DATA)); }catch(e){ toast('保存失败：存储空间不足'); } }
 
-/* ---------- 主渲染 ---------- */
-function renderInto(c,o){ container=c; if(o&&['notes','review','settings'].indexOf(o.tab)>=0) ui.tab=o.tab; render(); }
-function summaryLine(){
-  const n=DATA.items.length;
-  const fav=DATA.items.filter(x=>x.fav).length;
-  const todo=DATA.items.filter(x=>x.todo&&!x.done).length;
-  return n?(n+' 条自语 · '+fav+' 收藏 · '+todo+' 待办'):'想到什么，就说什么';
-}
+/* ==================== 渲染分发 ==================== */
+function renderInto(c){ container=c; render(); }
 function render(){
   if(!container) return;
-  container.innerHTML=`
-    <div class="view-head mm-head">
-      <div class="greeting">把碎片念头，说给自己听</div>
-      <div class="view-title">💬 自言自语</div>
-      <div class="view-sub">${summaryLine()}</div>
-    </div>
-    <div class="mm-topbar">
-      <button class="mm-tb-btn ${ui.searchOpen?'on':''}" data-mm-search title="搜索">
-        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
-      <button class="mm-tb-btn ${ui.filter==='fav'?'on':''}" data-mm-fav title="只看收藏">⭐</button>
-      <button class="mm-tb-add" data-mm-add title="新建笔记">＋ 新建笔记</button>
-    </div>
-    ${ui.searchOpen?`<div class="mm-search"><input type="text" id="mmSearchInput" placeholder="搜索自言自语…" maxlength="60"><button data-mm-search-close title="关闭搜索">✕</button></div>`:''}
-    <div class="mm-tabbar">
-      <button class="mm-tab ${ui.tab==='notes'?'active':''}" data-mm-tab="notes">📝 笔记</button>
-      <button class="mm-tab ${ui.tab==='review'?'active':''}" data-mm-tab="review">🕰️ 回忆</button>
-      <button class="mm-tab ${ui.tab==='settings'?'active':''}" data-mm-tab="settings">⚙️ 设置</button>
-    </div>
-    <div class="mm-panel" id="mmPanel"></div>
-  `;
-  renderPanel();
-  bind();
-  if(ui.searchOpen){ const si=$('mmSearchInput'); if(si){ si.value=ui.query; si.focus(); } }
+  if(ui.screen==='chat' && curNote()) renderChat();
+  else { ui.screen='list'; renderList(); }
 }
-function renderPanel(){
-  const panel=$('mmPanel'); if(!panel) return;
-  if(ui.tab==='notes') panel.innerHTML=notesHTML();
-  else if(ui.tab==='review') panel.innerHTML=reviewHTML();
-  else panel.innerHTML=settingsHTML();
+
+/* ==================== 一级：笔记列表 ==================== */
+function visibleNotes(){
+  let list=DATA.notes.slice();
+  if(ui.filter==='fav') list=list.filter(n=>n.fav);
+  if(ui.group!=='all') list=list.filter(n=>n.group===ui.group);
+  if(ui.query){ const q=ui.query.toLowerCase(); list=list.filter(n=>((n.name||'')+' '+(n.desc||'')+' '+n.msgs.map(m=>m.text).join(' ')).toLowerCase().indexOf(q)>=0); }
+  return list.sort((a,b)=>(b.updated||'').localeCompare(a.updated||''));
+}
+function renderList(){
+  const totalUnread=DATA.notes.reduce((s,n)=>s+(n.unread||0),0);
+  container.innerHTML=`
+    <div class="mm-top">
+      <button class="mm-top-btn" data-mm-search title="搜索"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+      <button class="mm-top-btn ${ui.filter==='fav'?'on':''}" data-mm-fav title="只看收藏"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.8.9-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.2l5.8-.9z"/></svg></button>
+      <div class="mm-top-title">自言自语${totalUnread?'<i class="mm-dot"></i>':''}</div>
+      <button class="mm-top-btn" data-mm-add title="新建笔记"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    ${ui.searchOpen?`<div class="mm-search"><input type="text" id="mmSearchInput" placeholder="搜索笔记或内容…" maxlength="60"><button data-mm-search-close>✕</button></div>`:''}
+    <div class="mm-tabbar">
+      <button class="mm-tab ${ui.tab==='notes'?'active':''}" data-mm-tab="notes">笔记</button>
+      <button class="mm-tab ${ui.tab==='review'?'active':''}" data-mm-tab="review">回忆</button>
+      <button class="mm-tab ${ui.tab==='settings'?'active':''}" data-mm-tab="settings">设置</button>
+    </div>
+    <div class="mm-panel" id="mmPanel">${ui.tab==='notes'?listHTML():ui.tab==='review'?reviewHTML():settingsHTML()}</div>
+    <button class="mm-feather" data-mm-add title="新建笔记">
+      <svg viewBox="0 0 24 24"><path d="M20.2 3.8c-2-2-5.1-2-7.1 0L4 12.9V20h7.1l9.1-9.1c2-2 2-5.1 0-7.1zM14.5 6.5l3 3M4 20l5-1"/></svg>
+    </button>
+  `;
+  bindList();
   bindPanel();
 }
-
-/* ---------- 笔记：聊天式时间线 ---------- */
-function notesHTML(){
-  let list=DATA.items.slice();
-  if(ui.group!=='all') list=list.filter(x=>(x.group||'')===ui.group);
-  if(ui.filter==='fav') list=list.filter(x=>x.fav);
-  else if(ui.filter==='todo') list=list.filter(x=>x.todo);
-  else if(ui.filter==='done') list=list.filter(x=>x.todo&&x.done);
-  if(ui.query){ const q=ui.query.toLowerCase(); list=list.filter(x=>((x.text||'')+' '+(x.desc||'')+' '+(x.group||'')).toLowerCase().indexOf(q)>=0); }
-  list.sort((a,b)=>(b.time||'').localeCompare(a.time||''));
-  const groups=[]; let cur=null;
-  list.forEach(x=>{
-    const day=(x.time||'').slice(0,10)||'未知';
-    if(!cur||cur.day!==day){ cur={day,items:[]}; groups.push(cur); }
-    cur.items.push(x);
-  });
-  return `
-    <div class="mm-filters">
-      <button class="chip ${ui.filter==='all'?'active':''}" data-mm-filter="all">全部</button>
-      <button class="chip ${ui.filter==='todo'?'active':''}" data-mm-filter="todo">待办</button>
-      <button class="chip ${ui.filter==='done'?'active':''}" data-mm-filter="done">已完成</button>
-      <button class="chip ${ui.filter==='fav'?'active':''}" data-mm-filter="fav">⭐ 收藏</button>
-    </div>
-    ${groupChipsHTML()}
-    ${groups.length?groups.map(g=>`
-      <div class="mm-daysep"><span>${dayLabel(g.day)}</span></div>
-      <div class="mm-thread">${g.items.map(bubbleHTML).join('')}</div>
-    `).join(''):`<div class="mm-empty">${ui.query||ui.filter!=='all'||ui.group!=='all'?'没有符合条件的自言自语':'还没有自言自语。<br>在下面写下第一句吧 💬'}</div>`}
-    ${quickBarHTML()}
-  `;
-}
-function groupChipsHTML(){
-  if(!DATA.groups.length) return '';
-  return `<div class="mm-groupchips">
-    <button class="mm-gchip ${ui.group==='all'?'active':''}" data-mm-group="all">全部分组</button>
+function listHTML(){
+  const notes=visibleNotes();
+  const chips=`<div class="mm-groupchips">
+    <button class="mm-gchip ${ui.filter==='all'?'active':''}" data-mm-filter="all">全部</button>
     ${DATA.groups.map(g=>`<button class="mm-gchip ${ui.group===g.name?'active':''}" data-mm-group="${esc(g.name)}">${esc(g.icon||'📁')} ${esc(g.name)}</button>`).join('')}
   </div>`;
-}
-function bubbleHTML(x){
-  const t=(x.time||'').slice(11,16);
-  if(x.system){
-    return `<div class="mm-row sys"><div class="mm-sysbubble">${esc(x.text)}</div><div class="mm-time">${esc(t)}</div></div>`;
+  if(!notes.length){
+    return chips+`<div class="mm-empty">${ui.query||ui.filter==='fav'||ui.group!=='all'?'没有符合条件的笔记':'还没有笔记，点右上角 ＋ 或羽毛笔新建一本 ✒️'}</div>`;
   }
-  const color=x.color||DEFAULT_BUBBLE;
-  return `<div class="mm-row">
-    <div class="mm-time">${esc(t)}</div>
-    <div class="mm-bwrap">
-      ${x.todo?`<button class="mm-check ${x.done?'done':''}" data-mm-toggle="${x.id}" title="点击完成">${x.done?'✓':''}</button>`:''}
-      <div class="mm-bubble ${x.done?'done':''}" style="--bubble:${color}" data-mm-edit="${x.id}" title="点击编辑">
-        ${x.icon?`<span class="mm-bicon">${esc(x.icon)}</span>`:''}
-        <span class="mm-btext">${esc(x.text)}${x.desc?`<span class="mm-bdesc">${esc(x.desc)}</span>`:''}</span>
+  return chips+`<div class="mm-notes">${notes.map(n=>{
+    const last=n.msgs[n.msgs.length-1];
+    const preview=last?((last.todo?(last.done?'✓ ':'○ '):'')+(last.type==='sys'?'[系统] ':'')+last.text):'暂无内容';
+    return `<div class="mm-note-card" data-mm-open="${n.id}">
+      <div class="mm-nc-icon" style="background:${n.color==='rainbow'?'linear-gradient(135deg,#f26d6d,#f2ce5b,#7fc98b,#5bc7ce,#8e7ce8)':esc(n.color)}">${esc(n.icon||'📝')}${n.unread?'<i class="mm-nc-badge">'+n.unread+'</i>':''}</div>
+      <div class="mm-nc-main">
+        <div class="mm-nc-name">${esc(n.name)}${n.msgs.length?' <span>('+n.msgs.length+')</span>':''}</div>
+        <div class="mm-nc-preview">${esc(preview)}</div>
       </div>
-      ${x.fav?`<span class="mm-favmark">⭐</span>`:''}
-    </div>
-  </div>`;
+      <div class="mm-nc-side"><span class="mm-nc-time">${hhmm(n.updated)}</span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+    </div>`;
+  }).join('')}</div>`;
 }
-function quickBarHTML(){
-  return `<div class="mm-quick">
-    <button class="mm-q-emoji" data-mm-emoji title="插入图标">🙂</button>
-    <input type="text" id="mmQuickInput" class="mm-q-input" placeholder="今天有什么新想法？" maxlength="200" autocomplete="off">
-    <button class="mm-q-send" data-mm-send title="发送">
-      <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6-7-2z"/></svg></button>
-  </div>
-  <div class="mm-emoji-pop" hidden>
-    <div class="mm-emoji-pop-title">点选图标插入输入框</div>
-    <div class="mm-icon-grid">${SYMBOLS.map(s=>`<button type="button" class="mm-ipick" data-mm-emoji-pick="${esc(s)}">${s}</button>`).join('')}</div>
-  </div>`;
+function bindList(){
+  const c=container;
+  c.querySelectorAll('[data-mm-tab]').forEach(b=>b.addEventListener('click',()=>{ ui.tab=b.dataset.mmTab; renderList(); }));
+  c.querySelector('[data-mm-search]')?.addEventListener('click',()=>{ ui.searchOpen=!ui.searchOpen; if(!ui.searchOpen)ui.query=''; renderList(); });
+  c.querySelector('[data-mm-search-close]')?.addEventListener('click',()=>{ ui.searchOpen=false; ui.query=''; renderList(); });
+  const si=$('mmSearchInput'); si?.addEventListener('input',()=>{ ui.query=si.value.trim(); const p=$('mmPanel'); if(p) p.innerHTML=listHTML(); bindPanelFilters(); });
+  c.querySelector('[data-mm-fav]')?.addEventListener('click',()=>{ ui.filter=ui.filter==='fav'?'all':'fav'; ui.tab='notes'; renderList(); });
+  c.querySelectorAll('[data-mm-add]').forEach(b=>b.addEventListener('click',()=>openNoteForm(null)));
+  c.querySelectorAll('[data-mm-open]').forEach(b=>b.addEventListener('click',()=>{
+    ui.noteId=b.dataset.mmOpen; ui.screen='chat'; ui.todoMode=false;
+    const n=curNote(); if(n){ n.unread=0; save(); }
+    render();
+  }));
 }
-function quickAdd(){
-  const input=$('mmQuickInput'); const text=input?input.value.trim():'';
-  if(!text){ toast('先写点什么吧'); return; }
-  DATA.items.push({id:bid(),text,desc:'',icon:'',color:DEFAULT_BUBBLE,group:'',todo:false,done:false,fav:false,time:nowISO(),system:false});
-  save(); renderPanel(); toast('已记下 💬');
+function bindPanelFilters(){
+  const c=container;
+  c.querySelectorAll('[data-mm-filter]').forEach(b=>b.addEventListener('click',()=>{ ui.filter=b.dataset.mmFilter; ui.group='all'; renderList(); }));
+  c.querySelectorAll('[data-mm-group]').forEach(b=>b.addEventListener('click',()=>{ ui.group=b.dataset.mmGroup; ui.filter='all'; renderList(); }));
 }
 
-/* ---------- 回忆 ---------- */
-function groupColor(name){ const g=DATA.groups.find(x=>x.name===name); return (g&&g.color)||DEFAULT_BUBBLE; }
+/* ==================== 二级：笔记内聊天室 ==================== */
+function renderChat(){
+  const n=curNote(); if(!n){ ui.screen='list'; renderList(); return; }
+  const bgc=bgCss(n.bg);
+  container.innerHTML=`
+    <div class="mm-chat" ${bgc?'style="background:'+bgc+'"':''}>
+      <div class="mm-chat-head">
+        <button class="mm-ch-back" data-mm-back title="返回"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button class="mm-ch-name" data-mm-menu-btn>${esc(n.icon||'')} ${esc(n.name)}</button>
+        <button class="mm-ch-more" data-mm-menu-btn title="更多"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+      </div>
+      <div class="mm-chat-menu" id="mmChatMenu" hidden>
+        <button data-mm-bg>🖼️ 设置聊天背景</button>
+        <button data-mm-editnote>✏️ 编辑笔记</button>
+        <button data-mm-favnote>${n.fav?'★ 取消收藏':'☆ 收藏笔记'}</button>
+        <button data-mm-clearmsg>🧹 清空消息</button>
+        <button class="danger" data-mm-delnote>🗑 删除笔记</button>
+      </div>
+      <div class="mm-chat-body" id="mmChatBody">${chatHTML(n)}</div>
+      <div class="mm-inputbar">
+        <button class="mm-in-circle ${ui.todoMode?'on':''}" data-mm-todomode title="待办模式"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
+        <input type="text" id="mmChatInput" class="mm-in-input" placeholder="今天有什么新想法？" maxlength="300" autocomplete="off">
+        <button class="mm-in-emoji" data-mm-emoji title="插入图标"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.4"/><path d="M4 17l5-5 4 4 2-2 5 5"/></svg></button>
+        <button class="mm-in-send" data-mm-send title="发送"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6-7-2z"/></svg></button>
+      </div>
+      <div class="mm-emoji-pop" id="mmEmojiPop" hidden>
+        <div class="mm-emoji-pop-title">点选图标插入输入框</div>
+        <div class="mm-icon-grid">${SYMBOLS.map(s=>`<button type="button" class="mm-ipick" data-mm-emoji-pick="${esc(s)}">${s}</button>`).join('')}</div>
+      </div>
+    </div>`;
+  bindChat();
+  scrollBottom();
+}
+function chatHTML(n){
+  const msgs=n.msgs.slice().sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+  if(!msgs.length) return `<div class="mm-chat-empty">这本笔记还没说话<br>在下面写下第一句吧 💬</div>`;
+  const groups=[]; let cur=null;
+  msgs.forEach(m=>{
+    const day=(m.time||'').slice(0,10)||'未知';
+    if(!cur||cur.day!==day){ cur={day,items:[]}; groups.push(cur); }
+    cur.items.push(m);
+  });
+  return groups.map(g=>`
+    <div class="mm-daysep"><span>${dayLabel(g.day)}</span></div>
+    ${g.items.map(m=>{
+      if(m.type==='sys') return `<div class="mm-row sys"><div class="mm-sysbubble">${esc(m.text)}</div><div class="mm-time">${hhmm(m.time)}</div></div>`;
+      return `<div class="mm-row">
+        <div class="mm-time">${hhmm(m.time)}</div>
+        <div class="mm-bwrap">
+          ${m.todo?`<button class="mm-check ${m.done?'done':''}" data-mm-msg-toggle="${m.id}" title="完成">${m.done?'✓':''}</button>`:''}
+          <div class="mm-bubble ${m.done?'done':''}" style="--bubble:${esc(m.color||BUBBLE_GREEN)}" data-mm-msg-edit="${m.id}" title="点击编辑">
+            ${m.icon?`<span class="mm-bicon">${esc(m.icon)}</span>`:''}${esc(m.text)}
+          </div>
+        </div>
+      </div>`;
+    }).join('')}
+  `).join('');
+}
+function scrollBottom(){ const b=$('mmChatBody'); if(b) b.scrollTop=b.scrollHeight; }
+function bindChat(){
+  const c=container;
+  c.querySelector('[data-mm-back]')?.addEventListener('click',()=>{ ui.screen='list'; renderList(); });
+  c.querySelectorAll('[data-mm-menu-btn]').forEach(b=>b.addEventListener('click',()=>{ const m=$('mmChatMenu'); if(m) m.hidden=!m.hidden; }));
+  const menu=$('mmChatMenu');
+  menu?.addEventListener('click',e=>{ if(e.target===menu) menu.hidden=true; });
+  c.querySelector('[data-mm-bg]')?.addEventListener('click',()=>{ $('mmChatMenu').hidden=true; openBgForm(); });
+  c.querySelector('[data-mm-editnote]')?.addEventListener('click',()=>{ $('mmChatMenu').hidden=true; openNoteForm(ui.noteId); });
+  c.querySelector('[data-mm-favnote]')?.addEventListener('click',()=>{ const n=curNote(); if(!n)return; n.fav=!n.fav; save(); $('mmChatMenu').hidden=true; renderChat(); toast(n.fav?'已收藏 ★':'已取消收藏'); });
+  c.querySelector('[data-mm-clearmsg]')?.addEventListener('click',()=>{ const n=curNote(); if(!n)return; if(!confirm('清空这本笔记的全部消息？'))return; n.msgs=[]; n.updated=nowISO(); save(); $('mmChatMenu').hidden=true; renderChat(); toast('消息已清空'); });
+  c.querySelector('[data-mm-delnote]')?.addEventListener('click',()=>{ if(!confirm('删除这本笔记及其全部消息？'))return; DATA.notes=DATA.notes.filter(n=>n.id!==ui.noteId); save(); ui.noteId=null; ui.screen='list'; renderList(); toast('笔记已删除'); });
+  c.querySelector('[data-mm-todomode]')?.addEventListener('click',()=>{ ui.todoMode=!ui.todoMode; c.querySelector('[data-mm-todomode]').classList.toggle('on',ui.todoMode); toast(ui.todoMode?'待办模式：新消息带勾选圈':'普通模式'); });
+  c.querySelector('[data-mm-emoji]')?.addEventListener('click',()=>{ const p=$('mmEmojiPop'); if(p) p.hidden=!p.hidden; });
+  c.querySelectorAll('[data-mm-emoji-pick]').forEach(b=>b.addEventListener('click',()=>{ const inp=$('mmChatInput'); if(inp){ inp.value+=(inp.value?' ':'')+b.dataset.mmEmojiPick; inp.focus(); } const p=$('mmEmojiPop'); if(p) p.hidden=true; }));
+  bindMsgList();
+  const inp=$('mmChatInput');
+  inp?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); sendMsg(); } });
+  c.querySelector('[data-mm-send]')?.addEventListener('click',sendMsg);
+}
+/* 仅消息气泡的勾选/编辑：每次刷新消息列表后重绑，避免重复绑定输入栏按钮 */
+function bindMsgList(){
+  const c=container;
+  c.querySelectorAll('[data-mm-msg-toggle]').forEach(b=>b.addEventListener('click',()=>{ const n=curNote(); if(!n)return; const m=n.msgs.find(x=>x.id===b.dataset.mmMsgToggle); if(!m)return; m.done=!m.done; n.updated=nowISO(); save(); const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(n); bindMsgList(); toast(m.done?'完成啦 ✓':'已取消完成'); }));
+  c.querySelectorAll('[data-mm-msg-edit]').forEach(b=>b.addEventListener('click',()=>openMsgForm(b.dataset.mmMsgEdit)));
+}
+function sendMsg(){
+  const n=curNote(); if(!n) return;
+  const inp=$('mmChatInput'); const text=inp?inp.value.trim():'';
+  if(!text){ toast('先写点什么吧'); return; }
+  n.msgs.push({id:mid(),text,time:nowISO(),type:'me',todo:ui.todoMode,done:false,icon:'',color:BUBBLE_GREEN});
+  n.updated=nowISO(); save();
+  if(inp) inp.value='';
+  const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(n);
+  bindMsgList(); scrollBottom();
+}
+
+/* ==================== 回忆 ==================== */
+function groupColor(name){ const g=DATA.groups.find(x=>x.name===name); return (g&&g.color)||COLORS[0]; }
 function reviewHTML(){
-  const all=DATA.items;
-  const total=all.length;
+  const notes=DATA.notes;
+  const msgs=notes.reduce((s,n)=>s+n.msgs.length,0);
   const ym=nowISO().slice(0,7);
-  const thisMonth=all.filter(x=>(x.time||'').slice(0,7)===ym).length;
-  const todos=all.filter(x=>x.todo);
-  const done=todos.filter(x=>x.done).length;
-  const days=new Set(all.map(x=>(x.time||'').slice(0,10)).filter(Boolean)).size;
-  const gc={}; all.forEach(x=>{ const g=x.group||'未分组'; gc[g]=(gc[g]||0)+1; });
-  const gkeys=Object.keys(gc);
+  const thisMonth=notes.reduce((s,n)=>s+n.msgs.filter(m=>(m.time||'').slice(0,7)===ym).length,0);
+  const todos=notes.reduce((s,n)=>s+n.msgs.filter(m=>m.todo).length,0);
+  const done=notes.reduce((s,n)=>s+n.msgs.filter(m=>m.todo&&m.done).length,0);
+  const days=new Set(notes.reduce((a,n)=>a.concat(n.msgs.map(m=>(m.time||'').slice(0,10))),[]).filter(Boolean)).size;
+  const gc={}; notes.forEach(n=>{ const g=n.group||'未分组'; gc[g]=(gc[g]||0)+1; });
+  const all=notes.reduce((a,n)=>a.concat(n.msgs.map(m=>({...m,note:n.name}))),[]);
   const rnd=all.length?all[Math.floor(Math.random()*all.length)]:null;
   return `
     <div class="mm-stats">
-      <div class="mms"><b>${total}</b><span>条自语</span></div>
+      <div class="mms"><b>${notes.length}</b><span>笔记本</span></div>
       <div class="mms"><b>${thisMonth}</b><span>本月</span></div>
-      <div class="mms"><b>${done}/${todos.length}</b><span>待办完成</span></div>
+      <div class="mms"><b>${done}/${todos}</b><span>待办完成</span></div>
       <div class="mms"><b>${days}</b><span>记录天数</span></div>
     </div>
     <div class="mm-section-title">📂 分组分布</div>
-    <div class="mm-gcards">${gkeys.length?gkeys.map(g=>`<button class="mm-gcard" data-mm-group="${esc(g)}"><span class="mm-gdot" style="background:${groupColor(g)}"></span><b>${esc(g)}</b><small>${gc[g]} 条</small></button>`).join(''):'<div class="mm-empty">还没有分组或笔记</div>'}</div>
+    <div class="mm-gcards">${Object.keys(gc).length?Object.keys(gc).map(g=>`<button class="mm-gcard" data-mm-group="${esc(g)}"><span class="mm-gdot" style="background:${groupColor(g)}"></span><b>${esc(g)}</b><small>${gc[g]} 本</small></button>`).join(''):'<div class="mm-empty">还没有分组</div>'}</div>
     <div class="mm-section-title">🎲 翻翻旧账</div>
-    <div class="mm-memory">${rnd?`<div class="mm-mem-bubble" style="--bubble:${rnd.color||DEFAULT_BUBBLE}">${rnd.icon?esc(rnd.icon)+' ':''}${esc(rnd.text)}</div><div class="mm-mem-meta">${esc((rnd.time||'').slice(0,16).replace('T',' '))}</div>`:'<div class="mm-empty">多记几条，回忆才精彩</div>'}</div>
+    <div class="mm-memory">${rnd?`<div class="mm-mem-note">来自《${esc(rnd.note)}》</div><div class="mm-mem-bubble" style="--bubble:${esc(rnd.color||BUBBLE_GREEN)}">${rnd.icon?esc(rnd.icon)+' ':''}${esc(rnd.text)}</div><div class="mm-mem-meta">${esc((rnd.time||'').slice(0,16).replace('T',' '))}</div>`:'<div class="mm-empty">多写几句，回忆才精彩</div>'}</div>
     <button class="mm-shuffle" data-mm-shuffle>🔀 换一条</button>
   `;
 }
 
-/* ---------- 设置 ---------- */
+/* ==================== 设置 ==================== */
 function settingsHTML(){
   return `
     <div class="mm-section-title">📁 我的分组</div>
@@ -225,10 +321,9 @@ function settingsHTML(){
       <input type="text" id="mmNewGroup" placeholder="新分组名称" maxlength="12" autocomplete="off">
       <button data-mm-gadd>＋ 添加</button>
     </div>
-    <div class="mm-section-title">🎨 可选颜色</div>
-    <div class="mm-setcolor">${COLORS.map(c=>`<span class="mm-cdot" style="background:${c}"></span>`).join('')}</div>
-    <div class="mm-settings-note">所有自言自语仅保存在本机浏览器，不会上传。建议在「设置 → 导出全部」里定期备份为 Excel。</div>
-    <button class="mm-clear" data-mm-clear>🗑 清空全部自言自语</button>
+    <div class="mm-section-title">ℹ️ 关于</div>
+    <div class="mm-settings-note">每个笔记都有独立的聊天背景、图标和颜色。所有内容仅保存在本机浏览器，不会上传。建议在「设置 → 导出全部」里定期备份为 Excel。</div>
+    <button class="mm-clear" data-mm-clearall>🗑 清空全部自言自语</button>
   `;
 }
 function addGroup(){
@@ -236,192 +331,282 @@ function addGroup(){
   if(!name){ toast('请输入分组名称'); return; }
   if(DATA.groups.some(g=>g.name===name)){ toast('分组已存在'); return; }
   DATA.groups.push({id:bid(),name,icon:'📁',color:COLORS[DATA.groups.length%COLORS.length]});
-  save(); renderPanel(); toast('分组已添加');
+  save(); const p=$('mmPanel'); if(p) p.innerHTML=settingsHTML(); bindSettings(); toast('分组已添加');
+}
+function bindSettings(){
+  const p=$('mmPanel'); if(!p) return;
+  p.querySelectorAll('[data-mm-group]').forEach(b=>b.addEventListener('click',()=>{ ui.group=b.dataset.mmGroup; ui.filter='all'; ui.tab='notes'; renderList(); }));
+  p.querySelector('[data-mm-shuffle]')?.addEventListener('click',()=>{ const x=$('mmPanel'); if(x) x.innerHTML=reviewHTML(); bindSettings(); });
+  p.querySelectorAll('[data-mm-gdel]').forEach(b=>b.addEventListener('click',()=>{
+    const id=b.dataset.mmGdel; const g=DATA.groups.find(x=>x.id===id); if(!g) return;
+    if(!confirm('删除分组「'+g.name+'」？笔记会变为未分组。')) return;
+    DATA.groups=DATA.groups.filter(x=>x.id!==id);
+    DATA.notes.forEach(n=>{ if(n.group===g.name) n.group=''; });
+    save(); const x=$('mmPanel'); if(x) x.innerHTML=settingsHTML(); bindSettings(); toast('已删除分组');
+  }));
+  p.querySelector('[data-mm-gadd]')?.addEventListener('click',addGroup);
+  $('mmNewGroup')?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addGroup(); } });
+  p.querySelector('[data-mm-clearall]')?.addEventListener('click',clearAll);
 }
 
-/* ---------- 事件绑定 ---------- */
-function bind(){
-  if(!container) return;
-  container.querySelectorAll('[data-mm-tab]').forEach(b=>b.addEventListener('click',()=>{ ui.tab=b.dataset.mmTab; render(); }));
-  container.querySelector('[data-mm-search]')?.addEventListener('click',()=>{ ui.searchOpen=!ui.searchOpen; if(!ui.searchOpen) ui.query=''; render(); });
-  container.querySelector('[data-mm-search-close]')?.addEventListener('click',()=>{ ui.searchOpen=false; ui.query=''; render(); });
-  container.querySelector('[data-mm-fav]')?.addEventListener('click',()=>{ ui.filter=ui.filter==='fav'?'all':'fav'; ui.tab='notes'; render(); });
-  container.querySelector('[data-mm-add]')?.addEventListener('click',()=>openForm(null));
-  const si=$('mmSearchInput');
-  si?.addEventListener('input',()=>{ ui.query=si.value.trim(); renderPanel(); });
-}
-function bindPanel(){
-  const panel=$('mmPanel'); if(!panel) return;
-  if(ui.tab==='notes'){
-    panel.querySelectorAll('[data-mm-filter]').forEach(b=>b.addEventListener('click',()=>{ ui.filter=b.dataset.mmFilter; renderPanel(); }));
-    panel.querySelectorAll('[data-mm-group]').forEach(b=>b.addEventListener('click',()=>{ ui.group=b.dataset.mmGroup; renderPanel(); }));
-    panel.querySelectorAll('[data-mm-toggle]').forEach(b=>b.addEventListener('click',()=>{
-      const x=DATA.items.find(y=>y.id===b.dataset.mmToggle); if(!x) return;
-      x.done=!x.done; save(); renderPanel(); toast(x.done?'完成啦 ✓':'已取消完成');
-    }));
-    panel.querySelectorAll('[data-mm-edit]').forEach(b=>b.addEventListener('click',()=>openForm(b.dataset.mmEdit)));
-    panel.querySelector('[data-mm-send]')?.addEventListener('click',quickAdd);
-    const input=$('mmQuickInput');
-    input?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); quickAdd(); } });
-    panel.querySelector('[data-mm-emoji]')?.addEventListener('click',()=>{ const pop=panel.querySelector('.mm-emoji-pop'); if(pop) pop.hidden=!pop.hidden; });
-    panel.querySelectorAll('[data-mm-emoji-pick]').forEach(b=>b.addEventListener('click',()=>{
-      if(input){ input.value+=(input.value?' ':'')+b.dataset.mmEmojiPick; input.focus(); }
-      const pop=panel.querySelector('.mm-emoji-pop'); if(pop) pop.hidden=true;
-    }));
-  } else if(ui.tab==='review'){
-    panel.querySelectorAll('[data-mm-group]').forEach(b=>b.addEventListener('click',()=>{ ui.group=b.dataset.mmGroup; ui.tab='notes'; render(); }));
-    panel.querySelector('[data-mm-shuffle]')?.addEventListener('click',()=>renderPanel());
-  } else {
-    panel.querySelectorAll('[data-mm-gdel]').forEach(b=>b.addEventListener('click',()=>{
-      const id=b.dataset.mmGdel; const g=DATA.groups.find(x=>x.id===id); if(!g) return;
-      if(!confirm('删除分组「'+g.name+'」？分组下的笔记会变为未分组。')) return;
-      DATA.groups=DATA.groups.filter(x=>x.id!==id);
-      DATA.items.forEach(x=>{ if(x.group===g.name) x.group=''; });
-      save(); renderPanel(); toast('已删除分组');
-    }));
-    panel.querySelector('[data-mm-gadd]')?.addEventListener('click',addGroup);
-    $('mmNewGroup')?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addGroup(); } });
-    panel.querySelector('[data-mm-clear]')?.addEventListener('click',clearAll);
-  }
-}
+/* 让面板里的筛选/回忆/设置在 renderList 后都能绑定 */
+function bindPanel(){ bindPanelFilters(); bindSettings(); }
 
-/* ---------- 新建 / 编辑笔记面板 ---------- */
-function ensureOverlay(){
-  if($('murmurOverlay')) return;
-  const div=document.createElement('div'); div.className='overlay'; div.id='murmurOverlay'; div.hidden=true;
+/* ==================== 笔记编辑面板（图2） ==================== */
+function ensureNoteOverlay(){
+  if($('mmNoteOverlay')) return;
+  const div=document.createElement('div'); div.className='overlay'; div.id='mmNoteOverlay'; div.hidden=true;
   div.innerHTML=`
-    <div class="sheet mm-sheet" role="dialog" aria-modal="true">
-      <div class="sheet-handle"></div>
-      <div class="sheet-head"><h2 id="mmFormTitle">新建笔记</h2><button class="icon-btn close" id="mmFClose" aria-label="关闭">×</button></div>
-      <div class="record-form">
-        <div class="field"><label>标题</label><input type="text" id="mmFTitle" placeholder="未命名笔记" maxlength="60"></div>
-        <div class="field"><label>描述</label><textarea id="mmFDesc" rows="3" placeholder="写点描述…" maxlength="300"></textarea></div>
-        <div class="field"><label>分组</label><select id="mmFGroup"><option value="">不分组</option></select></div>
-        <div class="field"><label>图标</label>
-          <div class="mm-iconbox">
-            <div class="mm-icon-modes">
-              <button type="button" class="mm-imode active" data-mm-imode="symbol">符号</button>
-              <button type="button" class="mm-imode" data-mm-imode="icon">图标</button>
-              <button type="button" class="mm-imode" data-mm-imode="custom">自定义</button>
-            </div>
-            <div class="mm-icon-body" id="mmIconBody"></div>
-          </div>
+    <div class="sheet mm-note-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-head">
+        <button class="icon-btn close" id="mmnClose" aria-label="关闭">×</button>
+        <h2 id="mmnTitle">新建笔记</h2>
+        <button class="icon-btn ok" id="mmnSave" aria-label="保存">✓</button>
+      </div>
+      <div class="mm-note-form">
+        <div class="mm-np-iconwrap"><div class="mm-np-icon" id="mmnIconPreview">📝</div></div>
+        <div class="mm-np-row"><input type="text" id="mmnName" placeholder="未命名笔记" maxlength="24"><span>✎</span></div>
+        <div class="mm-np-row"><input type="text" id="mmnDesc" placeholder="描述" maxlength="60"><span>☰</span></div>
+        <div class="mm-np-row"><select id="mmnGroup"><option value="">分组</option></select><span>›</span></div>
+        <div class="mm-np-tabs">
+          <button type="button" class="mm-npt active" data-mmnp="symbol">符号</button>
+          <button type="button" class="mm-npt" data-mmnp="icon">图标</button>
+          <button type="button" class="mm-npt" data-mmnp="custom">自定义</button>
         </div>
-        <div class="field"><label>气泡颜色</label><div class="mm-colors" id="mmColors"></div></div>
-        <div class="mm-opts">
-          <label class="mm-opt"><input type="checkbox" id="mmFTodo"> 作为待办（显示勾选圈）</label>
-          <label class="mm-opt"><input type="checkbox" id="mmFFav"> 加入收藏</label>
-        </div>
-        <div class="form-actions">
-          <button type="button" class="btn danger" id="mmFDel" hidden>删除</button>
-          <button type="button" class="btn ghost" id="mmFCancel">取消</button>
-          <button type="button" class="btn solid" id="mmFSave">保存</button>
-        </div>
+        <div class="mm-np-color"><div class="mm-colors" id="mmnColors"></div></div>
+        <div class="mm-np-icons" id="mmnIcons"></div>
+        <button type="button" class="btn danger" id="mmnDel" hidden>删除这本笔记</button>
       </div>
     </div>`;
   document.body.appendChild(div);
-  $('mmFClose').addEventListener('click',closeForm);
-  $('mmFCancel').addEventListener('click',closeForm);
-  div.addEventListener('click',e=>{ if(e.target===div) closeForm(); });
-  $('mmFSave').addEventListener('click',saveForm);
-  $('mmFDel').addEventListener('click',delForm);
-  div.querySelectorAll('[data-mm-imode]').forEach(b=>b.addEventListener('click',()=>{
-    div.querySelectorAll('[data-mm-imode]').forEach(x=>x.classList.toggle('active',x===b));
-    renderIconBody(b.dataset.mmImode);
+  $('mmnClose').addEventListener('click',closeNoteForm);
+  div.addEventListener('click',e=>{ if(e.target===div) closeNoteForm(); });
+  $('mmnSave').addEventListener('click',saveNoteForm);
+  $('mmnDel').addEventListener('click',delNoteForm);
+  div.querySelectorAll('[data-mmnp]').forEach(b=>b.addEventListener('click',()=>{
+    div.querySelectorAll('[data-mmnp]').forEach(x=>x.classList.toggle('active',x===b));
+    renderNoteIcons(b.dataset.mmnp);
   }));
 }
-function renderColors(){
-  const box=$('mmColors'); if(!box) return;
-  box.innerHTML=COLORS.map(c=>`<button type="button" class="mm-color ${pickColor===c?'sel':''}" data-mm-color="${c}" style="background:${c}" title="${c}"></button>`).join('');
-  box.querySelectorAll('[data-mm-color]').forEach(b=>b.addEventListener('click',()=>{
-    pickColor=b.dataset.mmColor;
-    box.querySelectorAll('[data-mm-color]').forEach(x=>x.classList.toggle('sel',x===b));
+function renderNoteColors(){
+  const box=$('mmnColors'); if(!box) return;
+  let html=COLORS.map(c=>`<button type="button" class="mm-color ${pickColor===c?'sel':''}" data-mmnc="${c}" style="background:${c}"></button>`).join('');
+  html+=`<button type="button" class="mm-color rainbow ${pickColor==='rainbow'?'sel':''}" data-mmnc="rainbow"></button>`;
+  box.innerHTML=html;
+  box.querySelectorAll('[data-mmnc]').forEach(b=>b.addEventListener('click',()=>{
+    pickColor=b.dataset.mmnc;
+    box.querySelectorAll('[data-mmnc]').forEach(x=>x.classList.toggle('sel',x===b));
+    updateIconPreview();
   }));
 }
-function renderIconBody(mode){
-  const body=$('mmIconBody'); if(!body) return;
+function renderNoteIcons(mode){
+  const box=$('mmnIcons'); if(!box) return;
   if(mode==='symbol'){
-    body.innerHTML=`<div class="mm-icon-grid">${SYMBOLS.map(s=>`<button type="button" class="mm-ipick ${pickIcon===s?'sel':''}" data-mm-ipick="${esc(s)}">${s}</button>`).join('')}</div>`;
+    box.innerHTML=`<div class="mm-icon-grid">${SYMBOLS.map(s=>`<button type="button" class="mm-ipick ${pickIcon===s?'sel':''}" data-mmni="${esc(s)}">${s}</button>`).join('')}</div>`;
   }else if(mode==='icon'){
-    body.innerHTML=ICON_GROUPS.map(g=>`<div class="mm-icat"><div class="mm-icat-name">${g.name}</div><div class="mm-icon-grid">${g.icons.map(s=>`<button type="button" class="mm-ipick ${pickIcon===s?'sel':''}" data-mm-ipick="${esc(s)}">${s}</button>`).join('')}</div></div>`).join('');
+    box.innerHTML=ICON_GROUPS.map(g=>`<div class="mm-icat"><div class="mm-icat-name">${g.name}</div><div class="mm-icon-grid">${g.icons.map(s=>`<button type="button" class="mm-ipick ${pickIcon===s?'sel':''}" data-mmni="${esc(s)}">${s}</button>`).join('')}</div></div>`).join('');
   }else{
-    body.innerHTML=`<div class="mm-custom-ico"><input type="text" id="mmCustomIcon" maxlength="8" placeholder="输入任意 emoji 或符号" value="${esc(pickIcon)}"><button type="button" data-mm-custom-ok>确定</button></div>`;
+    box.innerHTML=`<div class="mm-custom-ico"><input type="text" id="mmnCustomIcon" maxlength="6" placeholder="输入任意 emoji 或字母" value="${esc(pickIcon)}"><button type="button" id="mmnCustomOk">确定</button></div>`;
+    $('mmnCustomOk')?.addEventListener('click',()=>{ pickIcon=($('mmnCustomIcon')?.value||'').trim(); updateIconPreview(); toast(pickIcon?'已选择图标':'已清除图标'); });
   }
-  body.querySelectorAll('[data-mm-ipick]').forEach(b=>b.addEventListener('click',()=>{
-    pickIcon=b.dataset.mmIpick;
-    body.querySelectorAll('[data-mm-ipick]').forEach(x=>x.classList.toggle('sel',x===b));
+  box.querySelectorAll('[data-mmni]').forEach(b=>b.addEventListener('click',()=>{
+    pickIcon=b.dataset.mmni;
+    box.querySelectorAll('[data-mmni]').forEach(x=>x.classList.toggle('sel',x===b));
+    updateIconPreview();
   }));
-  body.querySelector('[data-mm-custom-ok]')?.addEventListener('click',()=>{ pickIcon=($('mmCustomIcon')?.value||'').trim(); toast(pickIcon?'已选择图标':'已清除图标'); });
-  $('mmCustomIcon')?.addEventListener('input',e=>{ pickIcon=e.target.value.trim(); });
 }
-function openForm(id){
-  ensureOverlay(); editing=id||null;
-  const x=id?DATA.items.find(y=>y.id===id):null;
-  pickIcon=x?(x.icon||''):'';
-  pickColor=x?(x.color||DEFAULT_BUBBLE):DEFAULT_BUBBLE;
-  $('mmFormTitle').textContent=x?'编辑笔记':'新建笔记';
-  $('mmFTitle').value=x?(x.text||''):'';
-  $('mmFDesc').value=x?(x.desc||''):'';
-  const sel=$('mmFGroup');
-  sel.innerHTML='<option value="">不分组</option>'+DATA.groups.map(g=>`<option value="${esc(g.name)}">${esc(g.icon||'📁')} ${esc(g.name)}</option>`).join('');
-  sel.value=x?(x.group||''):'';
-  $('mmFTodo').checked=x?!!x.todo:false;
-  $('mmFFav').checked=x?!!x.fav:false;
-  $('mmFDel').hidden=!x;
-  renderColors();
-  const modes=$('murmurOverlay').querySelectorAll('[data-mm-imode]');
-  modes.forEach((b,i)=>b.classList.toggle('active',i===0));
-  renderIconBody('symbol');
-  $('murmurOverlay').hidden=false;
+function updateIconPreview(){
+  const el=$('mmnIconPreview'); if(!el) return;
+  el.textContent=pickIcon||'📝';
+  el.style.background=pickColor==='rainbow'?'linear-gradient(135deg,#f26d6d,#f2ce5b,#7fc98b,#5bc7ce,#8e7ce8)':pickColor;
 }
-function closeForm(){ $('murmurOverlay').hidden=true; editing=null; }
-function saveForm(){
-  const text=$('mmFTitle').value.trim();
-  if(!text){ toast('给这条笔记起个标题吧'); return; }
-  const obj={text,desc:$('mmFDesc').value.trim(),icon:pickIcon,color:pickColor,group:$('mmFGroup').value,todo:$('mmFTodo').checked,fav:$('mmFFav').checked};
-  if(editing){
-    const x=DATA.items.find(y=>y.id===editing); if(x) Object.assign(x,obj);
-    toast('已更新');
+function openNoteForm(id){
+  ensureNoteOverlay(); editingNote=id||null;
+  const n=id?DATA.notes.find(x=>x.id===id):null;
+  pickIcon=n?(n.icon||'📝'):'📝';
+  pickColor=n?(n.color||COLORS[0]):COLORS[0];
+  $('mmnTitle').textContent=n?'编辑笔记':'新建笔记';
+  $('mmnName').value=n?n.name:'';
+  $('mmnDesc').value=n?n.desc:'';
+  const sel=$('mmnGroup');
+  sel.innerHTML='<option value="">分组</option>'+DATA.groups.map(g=>`<option value="${esc(g.name)}">${esc(g.icon||'📁')} ${esc(g.name)}</option>`).join('');
+  sel.value=n?(n.group||''):'';
+  $('mmnDel').hidden=!n;
+  renderNoteColors();
+  const tabs=$('mmNoteOverlay').querySelectorAll('[data-mmnp]');
+  tabs.forEach((b,i)=>b.classList.toggle('active',i===0));
+  renderNoteIcons('symbol');
+  updateIconPreview();
+  $('mmNoteOverlay').hidden=false;
+}
+function closeNoteForm(){ $('mmNoteOverlay').hidden=true; editingNote=null; }
+function saveNoteForm(){
+  const name=$('mmnName').value.trim()||'未命名笔记';
+  const desc=$('mmnDesc').value.trim();
+  const group=$('mmnGroup').value;
+  if(editingNote){
+    const n=DATA.notes.find(x=>x.id===editingNote);
+    if(n){ n.name=name; n.desc=desc; n.group=group; n.icon=pickIcon; n.color=pickColor; n.updated=nowISO(); }
+    toast('笔记已更新');
   }else{
-    DATA.items.push(Object.assign({id:bid(),done:false,time:nowISO(),system:false},obj));
-    toast('笔记已添加 💬');
+    DATA.notes.push({id:bid(),name,desc,group,icon:pickIcon,color:pickColor,bg:'',fav:false,unread:0,created:nowISO(),updated:nowISO(),msgs:[]});
+    toast('新笔记已创建 📓');
   }
-  save(); closeForm(); ui.tab='notes'; render();
+  save(); closeNoteForm();
+  if(ui.screen==='chat') renderChat(); else renderList();
 }
-function delForm(){
-  if(!editing) return; if(!confirm('删除这条笔记？')) return;
-  DATA.items=DATA.items.filter(x=>x.id!==editing); save(); closeForm(); render(); toast('已删除');
+function delNoteForm(){
+  if(!editingNote) return; if(!confirm('删除这本笔记及其全部消息？')) return;
+  DATA.notes=DATA.notes.filter(n=>n.id!==editingNote); save();
+  const wasChat=ui.screen==='chat'&&ui.noteId===editingNote;
+  closeNoteForm();
+  if(wasChat){ ui.noteId=null; ui.screen='list'; renderList(); } else renderList();
+  toast('笔记已删除');
 }
 
-/* ---------- 对外接口 ---------- */
+/* ==================== 消息编辑面板 ==================== */
+function openMsgForm(id){
+  const n=curNote(); if(!n) return;
+  const m=n.msgs.find(x=>x.id===id); if(!m) return;
+  let div=$('mmMsgOverlay');
+  if(!div){
+    div=document.createElement('div'); div.className='overlay'; div.id='mmMsgOverlay'; div.hidden=true;
+    div.innerHTML=`<div class="sheet sheet-sm" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2>编辑消息</h2><button class="icon-btn close" id="mmgClose">×</button></div>
+      <div class="record-form">
+        <div class="field"><label>内容</label><textarea id="mmgText" rows="4" maxlength="300"></textarea></div>
+        <div class="form-actions">
+          <button type="button" class="btn danger" id="mmgDel">删除</button>
+          <button type="button" class="btn ghost" id="mmgCancel">取消</button>
+          <button type="button" class="btn solid" id="mmgSave">保存</button>
+        </div>
+      </div>
+    </div>`;
+    document.body.appendChild(div);
+    $('mmgClose').addEventListener('click',()=>div.hidden=true);
+    $('mmgCancel').addEventListener('click',()=>div.hidden=true);
+    div.addEventListener('click',e=>{ if(e.target===div) div.hidden=true; });
+    $('mmgSave').addEventListener('click',()=>{
+      const nn=curNote(); if(!nn) return;
+      const mm=nn.msgs.find(x=>x.id===div._id); if(!mm) return;
+      const v=$('mmgText').value.trim(); if(!v){ toast('内容不能为空'); return; }
+      mm.text=v; nn.updated=nowISO(); save(); div.hidden=true;
+      const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(nn);
+      bindMsgList(); toast('已更新');
+    });
+    $('mmgDel').addEventListener('click',()=>{
+      const nn=curNote(); if(!nn) return;
+      if(!confirm('删除这条消息？')) return;
+      nn.msgs=nn.msgs.filter(x=>x.id!==div._id); nn.updated=nowISO(); save(); div.hidden=true;
+      const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(nn);
+      bindMsgList(); toast('已删除');
+    });
+  }
+  div._id=id;
+  $('mmgText').value=m.text;
+  div.hidden=false;
+}
+
+/* ==================== 聊天背景面板 ==================== */
+function ensureBgOverlay(){
+  if($('mmBgOverlay')) return;
+  const div=document.createElement('div'); div.className='overlay'; div.id='mmBgOverlay'; div.hidden=true;
+  div.innerHTML=`
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2>设置聊天背景</h2><button class="icon-btn close" id="mmbgClose">×</button></div>
+      <div class="record-form">
+        <div class="field"><label>预设背景</label>
+          <div class="mm-bg-grid" id="mmBgGrid"></div>
+        </div>
+        <div class="field"><label>或上传图片</label>
+          <button type="button" class="btn ghost" id="mmBgUpload">🖼️ 从相册选择图片</button>
+          <input type="file" id="mmBgFile" accept="image/*" hidden>
+        </div>
+        <button type="button" class="btn ghost" id="mmBgReset">恢复默认背景</button>
+      </div>
+    </div>`;
+  document.body.appendChild(div);
+  $('mmbgClose').addEventListener('click',()=>div.hidden=true);
+  div.addEventListener('click',e=>{ if(e.target===div) div.hidden=true; });
+  $('mmBgUpload').addEventListener('click',()=>$('mmBgFile').click());
+  $('mmBgFile').addEventListener('change',e=>{
+    const file=e.target.files[0]; if(!file) return;
+    compressImg(file,1000,.6).then(data=>{
+      const n=curNote(); if(n){ n.bg=data; save(); $('mmBgOverlay').hidden=true; renderChat(); toast('聊天背景已更新 🖼️'); }
+    }).catch(()=>toast('图片处理失败'));
+    e.target.value='';
+  });
+  $('mmBgReset').addEventListener('click',()=>{
+    const n=curNote(); if(n){ n.bg=''; save(); $('mmBgOverlay').hidden=true; renderChat(); toast('已恢复默认背景'); }
+  });
+}
+function openBgForm(){
+  ensureBgOverlay();
+  const grid=$('mmBgGrid');
+  grid.innerHTML=BG_PRESETS.map(p=>`<button type="button" class="mm-bg-item ${curNote()&&curNote().bg===p.k?'sel':''}" data-mmbg="${p.k}">
+    <span class="mm-bg-swatch" style="${p.v?'background:'+p.v:'background:#fff'}"></span><span>${p.n}</span>
+  </button>`).join('');
+  grid.querySelectorAll('[data-mmbg]').forEach(b=>b.addEventListener('click',()=>{
+    const n=curNote(); if(!n) return;
+    n.bg=b.dataset.mmbg; save(); $('mmBgOverlay').hidden=true; renderChat(); toast('聊天背景已更新 🖼️');
+  }));
+  $('mmBgOverlay').hidden=false;
+}
+function compressImg(file,maxEdge,quality){
+  return new Promise((resolve,reject)=>{
+    const fr=new FileReader();
+    fr.onerror=()=>reject(new Error('读取失败'));
+    fr.onload=()=>{
+      const img=new Image();
+      img.onerror=()=>reject(new Error('解析失败'));
+      img.onload=()=>{
+        let w=img.width,h=img.height; const sc=Math.min(1,maxEdge/Math.max(w,h));
+        w=Math.max(1,Math.round(w*sc)); h=Math.max(1,Math.round(h*sc));
+        const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        try{ resolve(cv.toDataURL('image/jpeg',quality)); }catch(e){ reject(e); }
+      };
+      img.src=fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+
+/* ==================== 对外接口 ==================== */
 function exportRows(){
-  const head=['时间','内容','描述','图标','颜色','分组','类型','待办','已完成','收藏'];
-  const rows=DATA.items.map(x=>[
-    (x.time||'').replace('T',' '),x.text||'',x.desc||'',x.icon||'',x.color||'',x.group||'',
-    x.system?'系统':'笔记',x.todo?'是':'否',x.done?'是':'否',x.fav?'是':'否'
-  ]);
-  return [['自言自语',head,rows,[20,34,34,8,12,14,10,8,8,8]]];
+  const head=['笔记','图标','颜色','描述','分组','收藏','消息内容','时间','类型','待办','已完成','消息图标'];
+  const rows=[];
+  DATA.notes.forEach(n=>{
+    if(!n.msgs.length) rows.push([n.name,n.icon,n.color,n.desc,n.group,n.fav?'是':'','','','','','','']);
+    n.msgs.forEach(m=>rows.push([n.name,n.icon,n.color,n.desc,n.group,n.fav?'是':'',m.text,(m.time||'').replace('T',' '),m.type==='sys'?'系统':'我',m.todo?'是':'否',m.done?'是':'否',m.icon||'']));
+  });
+  return [['自言自语',head,rows,[16,8,12,20,12,8,36,20,8,8,8,8]]];
 }
 function importFromRows(wb){
   if(!wb.Sheets['自言自语']) return false;
   const rows=XLSX.utils.sheet_to_json(wb.Sheets['自言自语'],{header:1,defval:''}).slice(1).filter(r=>r.some(x=>x!==''));
   const S=(r,i)=>String(r==null||r[i]==null?'':r[i]).trim();
-  DATA.items=rows.map(r=>({
-    id:bid(), time:S(r,0).replace(' ','T')||nowISO(), text:S(r,1), desc:S(r,2), icon:S(r,3),
-    color:S(r,4)||DEFAULT_BUBBLE, group:S(r,5), system:/系统/.test(S(r,6)), todo:/是/.test(S(r,7)),
-    done:/是/.test(S(r,8)), fav:/是/.test(S(r,9))
-  })).filter(x=>x.text);
-  const gs=[];
-  DATA.items.forEach(x=>{ if(x.group && gs.indexOf(x.group)<0) gs.push(x.group); });
-  gs.forEach((name,i)=>{ if(!DATA.groups.some(g=>g.name===name)) DATA.groups.push({id:bid(),name,icon:'📁',color:COLORS[i%COLORS.length]}); });
+  const map={};
+  DATA.notes.forEach(n=>map[n.name]=n);
+  rows.forEach(r=>{
+    const name=S(r,0); if(!name) return;
+    let n=map[name];
+    if(!n){ n={id:bid(),name,desc:S(r,3),group:S(r,4),icon:S(r,1)||'📝',color:S(r,2)||COLORS[0],bg:'',fav:/是/.test(S(r,5)),unread:0,created:nowISO(),updated:nowISO(),msgs:[]}; DATA.notes.push(n); map[name]=n; }
+    const text=S(r,6); if(!text) return;
+    n.msgs.push({id:mid(),text,time:S(r,7).replace(' ','T')||nowISO(),type:/系统/.test(S(r,8))?'sys':'me',todo:/是/.test(S(r,9)),done:/是/.test(S(r,10)),icon:S(r,11),color:BUBBLE_GREEN});
+  });
   save(); if(container) render(); return true;
 }
-function getSummary(){ return {total:DATA.items.length,fav:DATA.items.filter(x=>x.fav).length,todo:DATA.items.filter(x=>x.todo&&!x.done).length}; }
+function getSummary(){
+  return {total:DATA.notes.length,msgs:DATA.notes.reduce((s,n)=>s+n.msgs.length,0),unread:DATA.notes.reduce((s,n)=>s+(n.unread||0),0)};
+}
 function clearAll(){
-  if(!confirm('确定清空全部自言自语？建议先在设置里导出备份。')) return;
-  DATA={items:[],groups:[]}; save();
-  ui={tab:'notes',filter:'all',group:'all',query:'',searchOpen:false};
-  if(container) render(); toast('已清空');
+  if(!confirm('确定清空全部自言自语？建议先导出备份。')) return;
+  DATA={notes:[],groups:[]}; save();
+  ui={screen:'list',tab:'notes',noteId:null,filter:'all',group:'all',query:'',searchOpen:false,todoMode:false};
+  if(container) renderList(); toast('已清空');
 }
 window.MurmurModule={renderInto,exportRows,importFromRows,getSummary,clearAll};
 })();
