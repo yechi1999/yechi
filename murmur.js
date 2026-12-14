@@ -284,7 +284,7 @@ function renderChat(){
       <div class="mm-chat-body" id="mmChatBody">${chatHTML(n)}</div>
       <div class="mm-inputbar">
         <button class="mm-in-circle ${ui.todoMode?'on':''}" data-mm-todomode title="待办模式"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
-        <input type="text" id="mmChatInput" class="mm-in-input" placeholder="今天有什么新想法？" maxlength="300" autocomplete="off">
+        <textarea id="mmChatInput" class="mm-in-input" rows="1" placeholder="今天有什么新想法？" maxlength="300" autocomplete="off"></textarea>
         <button class="mm-in-emoji" data-mm-image title="发送图片"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.4"/><path d="M4 17l5-5 4 4 2-2 5 5"/></svg></button>
         <button class="mm-in-send" data-mm-send title="发送"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6-7-2z"/></svg></button>
       </div>
@@ -320,6 +320,14 @@ function chatHTML(n){
   `).join('');
 }
 function scrollBottom(){ const b=$('mmChatBody'); if(b) b.scrollTop=b.scrollHeight; }
+/* 输入框随内容自动增高（最多约 5 行），发送后复位 */
+function autoGrow(el){
+  const min=40, max=112;
+  el.style.height='0px';                 // 归零后 scrollHeight 即内容真实高度
+  const need=Math.max(min, el.scrollHeight);
+  el.style.height=Math.min(need,max)+'px';
+  el.style.overflowY=need>max?'auto':'hidden';
+}
 function bindChat(){
   const c=container;
   c.querySelector('[data-mm-back]')?.addEventListener('click',()=>{ ui.screen='list'; renderList(); });
@@ -343,7 +351,16 @@ function bindChat(){
   });
   bindMsgList();
   const inp=$('mmChatInput');
-  inp?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); sendMsg(); } });
+  if(inp){
+    autoGrow(inp);
+    inp.addEventListener('input',()=>autoGrow(inp));
+    let composing=false;
+    inp.addEventListener('compositionstart',()=>composing=true);
+    inp.addEventListener('compositionend',()=>composing=false);
+    inp.addEventListener('keydown',e=>{
+      if(e.key==='Enter' && !e.shiftKey && !composing){ e.preventDefault(); sendMsg(); }
+    });
+  }
   c.querySelector('[data-mm-send]')?.addEventListener('click',sendMsg);
 }
 /* 仅消息气泡的勾选/编辑：每次刷新消息列表后重绑，避免重复绑定输入栏按钮 */
@@ -379,7 +396,7 @@ function sendMsg(){
   if(!text){ toast('先写点什么吧'); return; }
   n.msgs.push({id:mid(),text,time:nowISO(),type:'me',todo:ui.todoMode,done:false,icon:'',color:BUBBLE_GREEN});
   n.updated=nowISO(); save();
-  if(inp) inp.value='';
+  if(inp){ inp.value=''; autoGrow(inp); }
   const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(n);
   bindMsgList(); scrollBottom();
 }
