@@ -128,8 +128,7 @@ function defaultIcon(){ return '<svg viewBox="0 0 24 24"><path d="M3 7h18v12a2 2
 const NAV = [
   {id:'home', name:'总览', icon:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10M9 20v-6h6v6"/></svg>'},
   {id:'habit', name:'习惯', icon:'<svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4M4 5h16v14H4z"/></svg>'},
-  {id:'todo', name:'待办', icon:'<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>'},
-  {id:'wish', name:'愿望', icon:'<svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>'},
+  {id:'plan', name:'清单', icon:'<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10M17 15l1 2 3-3"/></svg>'},
   {id:'countdown', name:'倒计时', icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>'},
   {id:'savings', name:'存款', icon:'<svg viewBox="0 0 24 24"><path d="M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM3 7l2-3h14l2 3M9 13h6"/></svg>'},
   {id:'expense', name:'花销', icon:'<svg viewBox="0 0 24 24"><path d="M12 3v18M8 7h7a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h7"/></svg>'},
@@ -140,8 +139,10 @@ function moneyVisible(){ return localStorage.getItem(MONEY_VISIBLE_KEY)!=='0'; }
 
 /* ==================== 状态 ==================== */
 let view = localStorage.getItem(LEDGER_KEY) || 'home';
+if(view==='todo'||view==='wish') view='plan'; // 兼容旧导航
 if(!NAV.some(n=>n.id===view)) view='home';
-let planTab = 'daily'; // 待办页默认显示「今日计划」
+let planTab = localStorage.getItem('wb_plan_tab_v1') || 'todo'; // 清单页默认显示「待办」
+if(planTab!=='todo' && planTab!=='wish') planTab='todo';
 let ledgerId = (view==='savings'||view==='expense') ? view : 'savings';
 let ledgerRecords = loadLedger();
 let lstate = { owner:'all', category:'all', sort:'amount', query:'' };
@@ -154,6 +155,11 @@ function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(
 function fmt(n){ return '¥'+Number(n||0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function num(n){ return Number(n||0).toLocaleString('zh-CN'); }
 function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+/* 清单页共享的年月状态与工具 */
+let planMonth = localStorage.getItem('wb_plan_month_v1') || 'all';
+function planCurMonth(){ return todayStr().slice(0,7); }
+function planShiftMonth(ym,n){ const [y,m]=ym.split('-').map(Number); const d=new Date(y,m-1+n,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function planMonthLabel(ym){ if(!ym||ym==='all') return '全部月份'; const [y,m]=ym.split('-').map(Number); return y+'年'+m+'月'; }
 function daysLeft(s){ if(!s) return null; const t=new Date(todayStr()+'T00:00:00'), m=new Date(s+'T00:00:00'); return Math.round((m-t)/86400000); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2200); }
@@ -241,8 +247,12 @@ function buildNav(){
   $('railNav').querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));
 }
 function go(v){
-  view=v;
-  localStorage.setItem(LEDGER_KEY, v);
+  // 旧入口兼容：愿望/待办 都进入合并后的「清单」，并定位到对应标签
+  if(v==='wish'){ view='plan'; planTab='wish'; }
+  else if(v==='todo'){ view='plan'; planTab='todo'; }
+  else view=v;
+  if(view==='plan') localStorage.setItem('wb_plan_tab_v1', planTab);
+  localStorage.setItem(LEDGER_KEY, view);
   if(v==='savings'||v==='expense'){
     ledgerId=v; ledgerRecords=loadLedger();
     lstate={owner:'all',category:'all',sort:cfg().sorts[0][0],query:''}; sortIdx=0;
@@ -259,13 +269,23 @@ function render(){
     stage.innerHTML='<div id="habitPanel"></div>';
     if(window.HabitModule) window.HabitModule.renderInto($('habitPanel'));
   }
-  else if(view==='todo'){
-    stage.innerHTML='<div id="todoPanel"></div>';
-    if(window.TodoModule) window.TodoModule.renderInto($('todoPanel'));
-  }
-  else if(view==='wish'){
-    stage.innerHTML='<div id="wishPanel"></div>';
-    if(window.WishModule) window.WishModule.renderInto($('wishPanel'));
+  else if(view==='plan'){
+    stage.innerHTML=`
+      <div class="view-head"><div class="greeting">想要的和要做的，都在这里</div><div class="view-title">📋 清单</div><div class="view-sub">愿望与待办，一起安排</div></div>
+      <div class="plan-month-nav">
+        <button class="hmn-arrow" data-plan-mprev aria-label="上个月"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button class="hmn-label date-wheel-trigger" id="planMonthPick" data-mode="ym" title="点击滚动选择年月">${planMonthLabel(planMonth)}</button>
+        <input type="hidden" id="planMonthPick_val" value="${planMonth==='all'?planCurMonth():planMonth}">
+        <button class="hmn-arrow" data-plan-mnext aria-label="下个月"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+        <button class="chip ${planMonth==='all'?'active':''}" data-plan-mall title="显示全部月份">全部</button>
+      </div>
+      <div class="plan-tabs">
+        <button class="ptab ${planTab==='todo'?'active':''}" data-plantab="todo">📝 待办</button>
+        <button class="ptab ${planTab==='wish'?'active':''}" data-plantab="wish">⭐ 愿望</button>
+      </div>
+      <div id="planPanel"></div>`;
+    bindPlan();
+    renderPlanPanel();
   }
   else if(view==='countdown'){
     stage.innerHTML='<div id="countdownPanel"></div>';
@@ -277,6 +297,36 @@ function render(){
     if(window.BodyModule) window.BodyModule.renderFitness($('fitnessPanel'));
   }
 }
+
+/* ==================== 清单页（待办 + 愿望，共享年月） ==================== */
+function renderPlanPanel(){
+  const panel=$('planPanel'); if(!panel) return;
+  if(planTab==='wish'){
+    if(window.WishModule) window.WishModule.renderInto(panel,{month:planMonth,embedded:true});
+  } else {
+    if(window.TodoModule) window.TodoModule.renderInto(panel,{month:planMonth,embedded:true});
+  }
+}
+function bindPlan(){
+  document.querySelectorAll('[data-plantab]').forEach(b=>b.addEventListener('click',()=>{
+    planTab=b.dataset.plantab;
+    localStorage.setItem('wb_plan_tab_v1',planTab);
+    document.querySelectorAll('[data-plantab]').forEach(x=>x.classList.toggle('active',x.dataset.plantab===planTab));
+    renderPlanPanel();
+  }));
+  document.querySelector('[data-plan-mprev]')?.addEventListener('click',()=>{ planMonth=planShiftMonth(planMonth==='all'?planCurMonth():planMonth,-1); localStorage.setItem('wb_plan_month_v1',planMonth); render(); });
+  document.querySelector('[data-plan-mnext]')?.addEventListener('click',()=>{ planMonth=planShiftMonth(planMonth==='all'?planCurMonth():planMonth,1); localStorage.setItem('wb_plan_month_v1',planMonth); render(); });
+  document.querySelector('[data-plan-mall]')?.addEventListener('click',()=>{ planMonth='all'; localStorage.setItem('wb_plan_month_v1',planMonth); render(); });
+}
+/* 清单页年月滚轮：更新共享月份并重绘整个清单页 */
+document.addEventListener('wbwheelchange',e=>{
+  const d=e.detail||{};
+  if(d.fieldId==='planMonthPick' && d.mode==='ym' && d.value){
+    planMonth=d.value.slice(0,7);
+    localStorage.setItem('wb_plan_month_v1',planMonth);
+    if(view==='plan') render();
+  }
+});
 
 /* ==================== 总览 ==================== */
 const QUOTES=['自律给我自由。','温柔坚持，复利成长。','每天进步一点点，就很好。','把每一天都过成想要的样子。','慢慢来，比较快。','你比昨天更靠近一点啦。','小小的坚持，会长成大大的树。','今天的努力，是明天的底气。'];
@@ -354,7 +404,7 @@ function viewHome(){
       <div class="ov-card"><div class="oc-top">${CAT_ICON['买菜']||defaultIcon()} 本月花销</div><div class="oc-val">${M(monthExp)}</div><div class="oc-hint">共 ${expense.filter(r=>(r.date||'').startsWith(todayStr().slice(0,7))).length} 笔</div></div>
       <div class="ov-card"><div class="oc-top">${CAT_ICON['养老金']||defaultIcon()} 最新体重</div><div class="oc-val">${bs.latestWeight}<small> kg</small></div><div class="oc-hint">${bs.latestDate?bs.latestDate+' 记录':'暂无记录'}</div></div>
       <div class="ov-card"><div class="oc-top">${CAT_ICON['交通']||defaultIcon()} 本月消耗</div><div class="oc-val">${num(bs.exKcal||0)}<small> 千卡</small></div><div class="oc-hint">运动 ${bs.exDays} 天</div></div>
-      <div class="ov-card" data-go="wish"><div class="oc-top">${NAV.find(n=>n.id==='wish').icon} 已完成心愿</div><div class="oc-val">${wish.done}<small> / ${wish.total} 个</small></div><div class="oc-hint">慢慢实现就好 ✨</div></div>
+      <div class="ov-card" data-go="wish"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg> 已完成心愿</div><div class="oc-val">${wish.done}<small> / ${wish.total} 个</small></div><div class="oc-hint">慢慢实现就好 ✨</div></div>
       <div class="ov-card cd-ov-card ${cdNear?cdNear.cls:''}" data-go="countdown"><div class="oc-top">${NAV.find(n=>n.id==='countdown').icon} 最近的日子</div><div class="oc-val">${cdNear?esc(cdNear.name):'暂无'}<small>${cdNear?esc(cdNear.text):''}</small></div><div class="oc-hint">${cdNear?'点击查看全部倒计时 📅':'去添加一个重要日子 ✨'}</div></div>
     </div>
   `;
@@ -849,8 +899,10 @@ $('setClearCur').addEventListener('click',()=>{
     render(); toast('已清空');
   } else if(view==='fitness' && window.BodyModule){ window.BodyModule.clearAll(); }
   else if(view==='habit' && window.HabitModule){ window.HabitModule.clearAll(); }
-  else if(view==='todo' && window.TodoModule){ window.TodoModule.clearAll(); }
-  else if(view==='wish' && window.WishModule){ window.WishModule.clearAll(); }
+  else if(view==='plan'){
+    if(planTab==='wish' && window.WishModule) window.WishModule.clearAll();
+    else if(window.TodoModule) window.TodoModule.clearAll();
+  }
   else if(view==='countdown' && window.CountdownModule){ window.CountdownModule.clearAll(); }
   else toast('总览页无需清空');
 });
