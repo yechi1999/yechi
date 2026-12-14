@@ -1,4 +1,4 @@
-const CACHE = 'savings-workbench-v37';
+const CACHE = 'savings-workbench-v38';
 const ASSETS = [
   './','./index.html','./style.css','./app.js','./xlsx.full.min.js','./manifest.json',
   './body.js','./fortune.js','./habit.js','./todo.js','./wish.js','./murmur.js','./coach.js','./monthly.js',
