@@ -1,12 +1,15 @@
 /* ==================== 愿望清单：慢慢实现就好 ==================== */
 (function(){
 const KEY='wish_workbench_v1';
-let DATA=load(), container=null, ui={filter:'all'};
+let DATA=load(), container=null, ui={filter:'all',month:'all'};
 function bid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function $(id){ return document.getElementById(id); }
 function toast(msg){ if(window.__wbToast) window.__wbToast(msg); }
 function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function curMonth(){ return todayStr().slice(0,7); }
+function shiftMonth(ym,n){ const [y,m]=ym.split('-').map(Number); const d=new Date(y,m-1+n,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function monthLabel(ym){ if(!ym||ym==='all') return '全部月份'; const [y,m]=ym.split('-').map(Number); return y+'年'+m+'月'; }
 const CATS=[{k:'daily',n:'日常小事',icon:'📅'},{k:'study',n:'学习目标',icon:'🎯'},{k:'travel',n:'旅行计划',icon:'✈️'},{k:'wish',n:'种草清单',icon:'🎁'}];
 function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&Array.isArray(d.items)) return d; }catch(e){} const s={items:seedItems()}; localStorage.setItem(KEY,JSON.stringify(s)); return s; }
 function save(){ localStorage.setItem(KEY,JSON.stringify(DATA)); }
@@ -17,12 +20,20 @@ function renderInto(c){ container=c; render(); }
 function render(){
   if(!container) return;
   const items=DATA.items;
-  const total=items.length, done=items.filter(x=>x.done).length, doing=items.filter(x=>!x.done).length;
+  const ym=ui.month;
+  const monthItems=ym==='all'?items:items.filter(x=>(x.date||'').startsWith(ym));
+  const total=monthItems.length, done=monthItems.filter(x=>x.done).length, doing=monthItems.filter(x=>!x.done).length;
   const rate=total?Math.round(done/total*100):0;
-  const shown=items.filter(x=>ui.filter==='all'||(ui.filter==='doing'?!x.done:x.done)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const now=new Date();
+  const shown=monthItems.filter(x=>ui.filter==='all'||(ui.filter==='doing'?!x.done:x.done)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   container.innerHTML=`
-    <div class="view-head"><div class="greeting">慢慢实现就好</div><div class="view-title">⭐ 愿望清单</div><div class="view-sub">${now.getMonth()+1}月${now.getDate()}日 · 一个一个来</div></div>
+    <div class="view-head"><div class="greeting">慢慢实现就好</div><div class="view-title">⭐ 愿望清单</div><div class="view-sub">一个一个来 · ${monthLabel(ym)}</div></div>
+    <div class="wish-month-nav">
+      <button class="hmn-arrow" data-wish-mprev aria-label="上个月"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="hmn-label date-wheel-trigger" id="wsMonthPick" data-mode="ym" title="点击滚动选择年月">${monthLabel(ym)}</button>
+      <input type="hidden" id="wsMonthPick_val" value="${ym==='all'?curMonth():ym}">
+      <button class="hmn-arrow" data-wish-mnext aria-label="下个月"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+      <button class="chip ${ym==='all'?'active':''}" data-wish-mall title="显示全部月份">全部</button>
+    </div>
     <div class="wish-card">
       <div class="wish-card-title"><span>🌟 我的小愿望</span></div>
       <div class="wish-stats">
@@ -33,7 +44,7 @@ function render(){
       </div>
       <div class="wish-cats">
         ${CATS.map(c=>{
-          const arr=items.filter(x=>x.cat===c.k), d=arr.filter(x=>x.done).length;
+          const arr=monthItems.filter(x=>x.cat===c.k), d=arr.filter(x=>x.done).length;
           const pct=arr.length?Math.round(d/arr.length*100):0;
           return `<div class="wc-row"><span class="wc-name">${c.icon} ${c.n}</span><span class="wc-track"><span class="wc-fill" style="width:${pct}%"></span></span><span class="wc-num">${d}/${arr.length}</span></div>`;
         }).join('')}
@@ -60,6 +71,9 @@ function render(){
 function bind(){
   if(!container) return;
   $('wishAdd')?.addEventListener('click',()=>openForm());
+  container.querySelector('[data-wish-mprev]')?.addEventListener('click',()=>{ ui.month=shiftMonth(ui.month==='all'?curMonth():ui.month,-1); render(); });
+  container.querySelector('[data-wish-mnext]')?.addEventListener('click',()=>{ ui.month=shiftMonth(ui.month==='all'?curMonth():ui.month,1); render(); });
+  container.querySelector('[data-wish-mall]')?.addEventListener('click',()=>{ ui.month='all'; render(); });
   container.querySelectorAll('[data-wf]').forEach(b=>b.addEventListener('click',()=>{ ui.filter=b.dataset.wf; render(); }));
   container.querySelectorAll('[data-wish-toggle]').forEach(b=>b.addEventListener('click',()=>{
     const x=DATA.items.find(y=>y.id===b.dataset.wishToggle); if(!x) return;
@@ -67,6 +81,11 @@ function bind(){
   }));
   container.querySelectorAll('[data-wish-edit]').forEach(b=>b.addEventListener('click',()=>openForm(b.dataset.wishEdit)));
 }
+/* 年月滚轮：仅在愿望页字段上响应，避免与其他模块串台 */
+document.addEventListener('wbwheelchange',e=>{
+  const d=e.detail||{};
+  if(d.fieldId==='wsMonthPick' && d.mode==='ym' && d.value){ ui.month=d.value.slice(0,7); render(); }
+});
 
 function ensureOverlay(){
   if($('wishOverlay')) return;
@@ -97,11 +116,12 @@ let editing=null;
 function openForm(id){
   ensureOverlay(); editing=id||null;
   const x=id?DATA.items.find(y=>y.id===id):null;
+  const defaultDate=ui.month!=='all'?ui.month+'-'+String(new Date().getDate()).padStart(2,'0'):todayStr();
   $('wishFormTitle').textContent=x?'编辑愿望':'添加新愿望';
   $('wishFText').value=x?x.text:'';
   $('wishFCat').value=x?x.cat:'daily';
-  $('wishFDate').value=x?(x.date||''):todayStr();
-  $('wishFDate_val').value=x?(x.date||''):todayStr();
+  $('wishFDate').value=x?(x.date||''):defaultDate;
+  $('wishFDate_val').value=x?(x.date||''):defaultDate;
   $('wishFDel').hidden=!x;
   $('wishOverlay').hidden=false;
 }
