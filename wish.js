@@ -1,7 +1,7 @@
 /* ==================== 愿望清单：慢慢实现就好 ==================== */
 (function(){
 const KEY='wish_workbench_v1';
-let DATA=load(), container=null, ui={filter:'all',month:'all'};
+let DATA=load(), container=null, ui={filter:'all',month:'all'}, opts={};
 function bid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function $(id){ return document.getElementById(id); }
@@ -16,26 +16,28 @@ function save(){ localStorage.setItem(KEY,JSON.stringify(DATA)); }
 function seedItems(){ return []; }
 function catOf(k){ return CATS.find(c=>c.k===k)||CATS[0]; }
 
-function renderInto(c){ container=c; render(); }
+function renderInto(c,o){ container=c; opts=o||{}; render(); }
 function render(){
   if(!container) return;
   const items=DATA.items;
-  const ym=ui.month;
+  // 合并视图：月份由清单页统一传入；独立视图：沿用内部状态
+  const ym=opts.embedded?(opts.month||'all'):ui.month;
+  if(!opts.embedded) ui.month=ym;
   const monthItems=ym==='all'?items:items.filter(x=>(x.date||'').startsWith(ym));
   const total=monthItems.length, done=monthItems.filter(x=>x.done).length, doing=monthItems.filter(x=>!x.done).length;
   const rate=total?Math.round(done/total*100):0;
   const shown=monthItems.filter(x=>ui.filter==='all'||(ui.filter==='doing'?!x.done:x.done)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   container.innerHTML=`
-    <div class="view-head"><div class="greeting">慢慢实现就好</div><div class="view-title">⭐ 愿望清单</div><div class="view-sub">一个一个来 · ${monthLabel(ym)}</div></div>
+    ${opts.embedded?'':`<div class="view-head"><div class="greeting">慢慢实现就好</div><div class="view-title">⭐ 愿望清单</div><div class="view-sub">一个一个来 · ${monthLabel(ym)}</div></div>
     <div class="wish-month-nav">
       <button class="hmn-arrow" data-wish-mprev aria-label="上个月"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
       <button class="hmn-label date-wheel-trigger" id="wsMonthPick" data-mode="ym" title="点击滚动选择年月">${monthLabel(ym)}</button>
       <input type="hidden" id="wsMonthPick_val" value="${ym==='all'?curMonth():ym}">
       <button class="hmn-arrow" data-wish-mnext aria-label="下个月"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
       <button class="chip ${ym==='all'?'active':''}" data-wish-mall title="显示全部月份">全部</button>
-    </div>
+    </div>`}
     <div class="wish-card">
-      <div class="wish-card-title"><span>🌟 我的小愿望</span></div>
+      <div class="wish-card-title"><span>🌟 我的小愿望${opts.embedded?' · '+monthLabel(ym):''}</span></div>
       <div class="wish-stats">
         <div class="ws"><b>${total}</b><span>总数</span></div>
         <div class="ws"><b>${done}</b><span>已完成</span></div>
@@ -116,7 +118,8 @@ let editing=null;
 function openForm(id){
   ensureOverlay(); editing=id||null;
   const x=id?DATA.items.find(y=>y.id===id):null;
-  const defaultDate=ui.month!=='all'?ui.month+'-'+String(new Date().getDate()).padStart(2,'0'):todayStr();
+  const effMonth=opts.embedded?(opts.month||'all'):ui.month;
+  const defaultDate=effMonth!=='all'?effMonth+'-'+String(new Date().getDate()).padStart(2,'0'):todayStr();
   $('wishFormTitle').textContent=x?'编辑愿望':'添加新愿望';
   $('wishFText').value=x?x.text:'';
   $('wishFCat').value=x?x.cat:'daily';
