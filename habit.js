@@ -76,6 +76,37 @@ function streakInMonth(h,ym){
 }
 function totalDays(h){ const set={}; (h.checks||[]).forEach(d=>set[d]=1); return Object.keys(set).length; }
 
+/* 今日待打卡：列出「今天应打卡且次数未达标」的习惯，打完即自动消失 */
+function todayPending(){
+  const t=todayStr();
+  return DATA.habits.filter(h=>activeOn(h,t) && checkedCount(h,t)<Math.max(1,h.times||1));
+}
+function todayBoxHtml(){
+  const t=todayStr(), d=new Date(t+'T00:00:00');
+  const dateTxt=(d.getMonth()+1)+'月'+d.getDate()+'日';
+  const pending=todayPending();
+  let body;
+  if(!DATA.habits.length){
+    body='<div class="htb-empty">还没有习惯，点下方「新建习惯」添加吧 🌱</div>';
+  }else if(!pending.length){
+    body='<div class="htb-alldone">🎉 今天的打卡已全部完成，真棒！</div>';
+  }else{
+    body='<div class="htb-list">'+pending.map(h=>{
+      const times=Math.max(1,h.times||1), cnt=checkedCount(h,t);
+      const freqTxt={daily:'每天',weekly:'每周',interval:'间隔 '+Math.max(1,h.interval||1)+' 天'}[h.freq]||'每天';
+      return `<div class="htb-item">
+        <span class="htb-emoji" style="background:${esc(h.color||COLORS[0])}22">${esc(h.emoji||'🌱')}</span>
+        <div class="htb-info"><b>${esc(h.name)}</b><small>${freqTxt} · 今日 ${cnt}/${times} 次</small></div>
+        <button class="htb-btn" data-hab-quick="${h.id}">打卡 ✓</button>
+      </div>`;
+    }).join('')+'</div>';
+  }
+  return `<div class="hab-today-box ${pending.length?'':'all-done'}">
+    <div class="htb-head"><span class="htb-title">📌 今日待打卡</span><span class="htb-date">${dateTxt}${pending.length?' · 还有 '+pending.length+' 项':''}</span></div>
+    ${body}
+  </div>`;
+}
+
 function renderInto(c){ container=c; render(); }
 function render(){
   if(!container) return;
@@ -88,6 +119,7 @@ function render(){
   const monthCheckCount=hs.reduce((s,h)=>s+monthChecks(h,ym).count,0);
   container.innerHTML=`
     <div class="view-head"><div class="greeting">每天一点点，习惯成自然</div><div class="view-title">✅ 习惯打卡</div><div class="view-sub">坚持的天数，都会留下来</div></div>
+    ${todayBoxHtml()}
     <div class="hab-month-nav">
       <button class="hmn-arrow" data-hab-mprev aria-label="上个月"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
       <button class="hmn-label date-wheel-trigger" id="hbMonthPick" data-mode="ym" title="点击滚动选择年月">${monthLabel(ym)}</button>
@@ -159,10 +191,13 @@ function bind(){
   container.querySelector('[data-hab-mprev]')?.addEventListener('click',()=>{ render.month=shiftMonth(render.month||curMonth(),-1); render(); });
   container.querySelector('[data-hab-mnext]')?.addEventListener('click',()=>{ render.month=shiftMonth(render.month||curMonth(),1); render(); });
   // 今日打卡 / 撤销
-  container.querySelectorAll('[data-hab-check]').forEach(b=>b.addEventListener('click',()=>{
-    const h=DATA.habits.find(x=>x.id===b.dataset.habCheck); if(!h) return;
+  const doCheck=id=>{
+    const h=DATA.habits.find(x=>x.id===id); if(!h) return;
     h.checks=h.checks||[]; h.checks.push(todayStr()); save(); render(); toast('打卡成功！又坚持了一天 🌱');
-  }));
+  };
+  container.querySelectorAll('[data-hab-check]').forEach(b=>b.addEventListener('click',()=>doCheck(b.dataset.habCheck)));
+  // 今日待打卡区快捷打卡
+  container.querySelectorAll('[data-hab-quick]').forEach(b=>b.addEventListener('click',()=>doCheck(b.dataset.habQuick)));
   container.querySelectorAll('[data-hab-undo]').forEach(b=>b.addEventListener('click',()=>{
     const h=DATA.habits.find(x=>x.id===b.dataset.habUndo); if(!h) return;
     const i=(h.checks||[]).lastIndexOf(todayStr());
