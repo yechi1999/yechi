@@ -178,7 +178,7 @@ function habitHtml(h,ym){
         <button class="hab-del" data-hab-del="${h.id}" aria-label="删除">×</button>
       </div>
       ${h.desc?`<div class="hab-desc">${esc(h.desc)}</div>`:''}
-      <div class="hab-meta">本月连续 <b>${streakInMonth(h,ym)}</b> 天 · 打卡 <b>${mc.days.length}</b> 天 / <b>${mc.count}</b> 次 · ${freqTxt}${weekTxt}</div>
+      <div class="hab-meta">打卡 <b>${mc.days.length}</b> 天 / <b>${mc.count}</b> 次 · ${freqTxt}${weekTxt}</div>
       <div class="hab-sub">${h.reminder?'🔔 提醒 '+esc(h.reminder):'🔔 未设提醒'}${h.category?' · 📁 '+esc(h.category):''}</div>
       ${gridHtml(h,ym)}
       <div class="hab-progress">本月应打卡 ${shouldCount} 天 · 已完成 ${doneCount} 天</div>
