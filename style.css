@@ -843,6 +843,15 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 @media print{.rail,.fab,.ck-print,.ck-edit,.ck-del,.ck-today,.overlay{display:none!important}.stage{margin-left:0}.ck-grid{grid-template-columns:repeat(15,1fr)}}
 
 /* ============ 愿望清单 ============ */
+/* 愿望清单：年月导航（复用习惯页视觉） */
+.wish-month-nav{display:flex;align-items:center;justify-content:center;gap:4px;margin:2px 0 12px}
+.wish-month-nav .hmn-arrow{width:36px;height:32px;display:flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:9px;background:var(--surface);box-shadow:var(--px-shadow-sm)}
+.wish-month-nav .hmn-arrow:active{transform:translate(2px,2px);box-shadow:none}
+.wish-month-nav .hmn-arrow svg{width:16px;height:16px;fill:none;stroke:var(--ink-2);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.wish-month-nav .hmn-label{font-size:14px;font-weight:800;color:var(--ink);background:var(--surface);border:2px solid var(--ink);border-radius:9px;padding:5px 14px;min-width:120px;text-align:center;box-shadow:var(--px-shadow-sm);cursor:pointer;white-space:nowrap}
+.wish-month-nav .hmn-label:active{transform:translate(2px,2px);box-shadow:none}
+.wish-month-nav .hmn-label::after{content:' ▾';font-size:11px;color:var(--ink-3)}
+.wish-month-nav .chip{font-size:12px;padding:6px 12px}
 .wish-card{padding:15px;margin-bottom:13px;background:linear-gradient(135deg,#e3f0fb,#e8e6f8)}
 .wish-card-title{font-size:15px;font-weight:800;margin-bottom:12px}
 .wish-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:13px}
