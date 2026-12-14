@@ -430,7 +430,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .ex-stat-ico.days{background:#e7f0eb;color:var(--brand)}
 .ex-stat-ico.mins{background:#e9eefb;color:#5a76b8}
 .ex-stat-ico.kcal{background:#fff0e2;color:#d98b3a}
-.ex-cal-card{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:10px 8px}
+.ex-cal-card{background:var(--surface-2);border-radius:13px;box-shadow:inset 0 0 0 1.5px var(--line);padding:12px 10px}
 .ex-weekhead{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:6px}
 .ex-weekhead span{text-align:center;font-size:10.5px;color:var(--ink-3);font-weight:600;padding:3px 0}
 .ex-weekhead span:nth-child(6),.ex-weekhead span:nth-child(7){color:var(--brand)}
@@ -745,9 +745,11 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 }
 /* 卡片硬边像素阴影 */
 .overview-hero,.summary-card,.ov-card,.insight-card,.todo-preview,.msp-card,.period-alert,.fortune-card,
-.wish-card,.ck-card,.ck-hero,.fit-block,.dp-card,.dp-history,.msp-card,.coach-inner,.ex-cal-card,.sheet{
+.wish-card,.ck-card,.ck-hero,.fit-block,.dp-card,.dp-history,.msp-card,.sheet{
   border:2px solid var(--ink);border-radius:12px;box-shadow:var(--px-shadow);
 }
+/* coach-inner / ex-cal-card 是 fit-block 内部容器，不套粗框，避免双层框重叠 */
+.coach-inner,.ex-cal-card{border:none;box-shadow:none}
 .rail{background:#fff8e9;border-right:3px solid var(--ink)}
 .rail-brand{border-radius:12px;border:2px solid var(--ink);box-shadow:var(--px-shadow-sm)}
 .rail-item{border-radius:10px;border:2px solid transparent}
@@ -904,8 +906,8 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 /* ============ AI 教练 ============ */
 .coach-block{margin-bottom:14px}
 .coach-badge{font-size:9.5px;font-weight:700;color:#fff;background:var(--brand);border-radius:6px;padding:2px 7px;margin-left:6px;vertical-align:middle}
-.coach-inner{padding:14px}
-.coach-summary{background:var(--surface-2);border:2px dashed var(--line);border-radius:10px;padding:10px;margin-bottom:12px;display:flex;flex-direction:column;gap:9px}
+.coach-inner{padding:14px 16px 12px;background:var(--surface);border-radius:10px}
+.coach-summary{background:var(--surface-2);border:1.5px dashed var(--line);border-radius:10px;padding:10px;margin-bottom:12px;display:flex;flex-direction:column;gap:9px}
 .cs-line{display:flex;gap:9px;align-items:flex-start}
 .cs-line span{font-size:16px;flex-shrink:0}
 .cs-line p{margin:0;font-size:12px;line-height:1.5;color:var(--ink)}
@@ -914,7 +916,7 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 .coach-tips li,.coach-plans li{font-size:11.5px;line-height:1.6;color:var(--ink-2);margin-bottom:4px}
 .coach-tips li::marker{color:#e5a23c}
 .coach-plans li::marker{color:var(--brand)}
-.coach-foot{font-size:10px;color:var(--ink-3);margin-top:11px;line-height:1.5;border-top:2px dashed var(--line);padding-top:9px}
+.coach-foot{font-size:10px;color:var(--ink-3);margin-top:11px;line-height:1.5;border-top:1px dashed var(--line);padding-top:8px}
 
 /* ============ 日期滚轮 ============ */
 .date-wheel{display:flex;gap:8px;height:220px;padding:4px}
