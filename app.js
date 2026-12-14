@@ -411,7 +411,7 @@ function viewHome(){
       <div class="ov-card"><div class="oc-top">${CAT_ICON['养老金']||defaultIcon()} 最新体重</div><div class="oc-val">${bs.latestWeight}<small> kg</small></div><div class="oc-hint">${bs.latestDate?bs.latestDate+' 记录':'暂无记录'}</div></div>
       <div class="ov-card"><div class="oc-top">${CAT_ICON['交通']||defaultIcon()} 本月消耗</div><div class="oc-val">${num(bs.exKcal||0)}<small> 千卡</small></div><div class="oc-hint">运动 ${bs.exDays} 天</div></div>
       <div class="ov-card" data-go="wish"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg> 已完成心愿</div><div class="oc-val">${wish.done}<small> / ${wish.total} 个</small></div><div class="oc-hint">慢慢实现就好 ✨</div></div>
-      <div class="ov-card" data-go="murmur"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5zM8 10h8M8 13h5"/></svg> 自言自语</div><div class="oc-val">${mm.total}<small> 条</small></div><div class="oc-hint">把碎片念头说给自己听 💬</div></div>
+      <div class="ov-card" data-go="murmur"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5zM8 10h8M8 13h5"/></svg> 自言自语</div><div class="oc-val">${mm.total}<small> 本笔记</small></div><div class="oc-hint">${mm.msgs||0} 条碎碎念 · 说给自己听 💬</div></div>
       <div class="ov-card cd-ov-card ${cdNear?cdNear.cls:''}" data-go="countdown"><div class="oc-top">${NAV.find(n=>n.id==='countdown').icon} 最近的日子</div><div class="oc-val">${cdNear?esc(cdNear.name):'暂无'}<small>${cdNear?esc(cdNear.text):''}</small></div><div class="oc-hint">${cdNear?'点击查看全部倒计时 📅':'去添加一个重要日子 ✨'}</div></div>
     </div>
   `;
