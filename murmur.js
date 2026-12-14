@@ -103,6 +103,11 @@ function save(){ try{ localStorage.setItem(KEY,JSON.stringify(DATA)); }catch(e){
 
 /* ==================== 渲染分发 ==================== */
 function renderInto(c){ container=c; render(); }
+/* 进入聊天时切到沉浸式：铺满内容区、输入栏贴底；返回列表/其他模块时清除 */
+function setImmersive(on){
+  const el=document.getElementById('stageContent');
+  if(el) el.classList.toggle('mm-chat-mode',on);
+}
 function render(){
   if(!container) return;
   if(ui.screen==='chat' && curNote()) renderChat();
@@ -118,6 +123,7 @@ function visibleNotes(){
   return list.sort((a,b)=>(b.updated||'').localeCompare(a.updated||''));
 }
 function renderList(){
+  setImmersive(false);
   const totalUnread=DATA.notes.reduce((s,n)=>s+(n.unread||0),0);
   container.innerHTML=`
     <div class="mm-top">
@@ -185,6 +191,7 @@ function bindPanelFilters(){
 /* ==================== 二级：笔记内聊天室 ==================== */
 function renderChat(){
   const n=curNote(); if(!n){ ui.screen='list'; renderList(); return; }
+  setImmersive(true);
   const bgc=bgCss(n.bg);
   container.innerHTML=`
     <div class="mm-chat" ${bgc?'style="background:'+bgc+'"':''}>
