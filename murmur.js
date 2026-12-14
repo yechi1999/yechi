@@ -68,17 +68,17 @@ function normalize(d){
   const notes=Array.isArray(d.notes)?d.notes:[];
   if(oldItems.length && !notes.length){
     notes.push({id:bid(),name:'自言自语',desc:'',icon:'🐣',color:COLORS[0],group:'',bg:'',fav:false,unread:0,created:nowISO(),updated:nowISO(),
-      msgs:oldItems.map(x=>({id:mid(),text:String(x.text||''),time:x.time||nowISO(),type:x.system?'sys':'me',todo:!!x.todo,done:!!x.done,icon:x.icon||'',color:x.color||BUBBLE_GREEN})).filter(m=>m.text)});
+      msgs:oldItems.map(x=>({id:mid(),text:String(x.text||''),time:x.time||nowISO(),type:x.system?'sys':'me',todo:!!x.todo,done:!!x.done,icon:x.icon||'',img:String(x.img||''),color:x.color||BUBBLE_GREEN})).filter(m=>m.text||m.img)});
   }
   out.notes=notes.filter(n=>n&&typeof n==='object').map(n=>({
     id:n.id||bid(), name:String(n.name||'未命名笔记'), desc:String(n.desc||''),
     icon:String(n.icon||'📝'), color:n.color||COLORS[0], group:String(n.group||''),
     bg:String(n.bg||''), fav:!!n.fav, pinned:!!n.pinned, unread:+n.unread||0,
     created:n.created||nowISO(), updated:n.updated||nowISO(),
-    msgs:(Array.isArray(n.msgs)?n.msgs:[]).filter(m=>m&&m.text).map(m=>({
+    msgs:(Array.isArray(n.msgs)?n.msgs:[]).filter(m=>m&&(m.text||m.img)).map(m=>({
       id:m.id||mid(), text:String(m.text||''), time:m.time||nowISO(),
       type:m.type==='sys'?'sys':'me', todo:!!m.todo, done:!!m.done,
-      icon:String(m.icon||''), color:m.color||BUBBLE_GREEN
+      icon:String(m.icon||''), img:String(m.img||''), color:m.color||BUBBLE_GREEN
     }))
   }));
   return out;
@@ -285,13 +285,10 @@ function renderChat(){
       <div class="mm-inputbar">
         <button class="mm-in-circle ${ui.todoMode?'on':''}" data-mm-todomode title="待办模式"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
         <input type="text" id="mmChatInput" class="mm-in-input" placeholder="今天有什么新想法？" maxlength="300" autocomplete="off">
-        <button class="mm-in-emoji" data-mm-emoji title="插入图标"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.4"/><path d="M4 17l5-5 4 4 2-2 5 5"/></svg></button>
+        <button class="mm-in-emoji" data-mm-image title="发送图片"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.4"/><path d="M4 17l5-5 4 4 2-2 5 5"/></svg></button>
         <button class="mm-in-send" data-mm-send title="发送"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6-7-2z"/></svg></button>
       </div>
-      <div class="mm-emoji-pop" id="mmEmojiPop" hidden>
-        <div class="mm-emoji-pop-title">点选图标插入输入框</div>
-        <div class="mm-icon-grid">${SYMBOLS.map(s=>`<button type="button" class="mm-ipick" data-mm-emoji-pick="${esc(s)}">${s}</button>`).join('')}</div>
-      </div>
+      <input type="file" id="mmChatImageFile" accept="image/*" hidden>
     </div>`;
   bindChat();
   scrollBottom();
@@ -313,8 +310,9 @@ function chatHTML(n){
         <div class="mm-time">${hhmm(m.time)}</div>
         <div class="mm-bwrap">
           ${m.todo?`<button class="mm-check ${m.done?'done':''}" data-mm-msg-toggle="${m.id}" title="完成">${m.done?'✓':''}</button>`:''}
-          <div class="mm-bubble ${m.done?'done':''}" style="--bubble:${esc(m.color||BUBBLE_GREEN)}" data-mm-msg-edit="${m.id}" title="点击编辑">
-            ${m.icon?`<span class="mm-bicon">${esc(m.icon)}</span>`:''}${esc(m.text)}
+          <div class="mm-bubble ${m.done?'done':''} ${m.img?'has-img':''}" style="--bubble:${esc(m.color||BUBBLE_GREEN)}" data-mm-msg-edit="${m.id}" title="点击编辑">
+            ${m.img?`<img class="mm-msg-img" src="${esc(m.img)}" alt="图片" data-mm-imgview="${m.id}">`:''}
+            ${m.text?`<span class="mm-btext">${m.icon?`<span class="mm-bicon">${esc(m.icon)}</span>`:''}${esc(m.text)}</span>`:''}
           </div>
         </div>
       </div>`;
@@ -334,8 +332,15 @@ function bindChat(){
   c.querySelector('[data-mm-clearmsg]')?.addEventListener('click',()=>{ const n=curNote(); if(!n)return; if(!confirm('清空这本笔记的全部消息？'))return; n.msgs=[]; n.updated=nowISO(); save(); $('mmChatMenu').hidden=true; renderChat(); toast('消息已清空'); });
   c.querySelector('[data-mm-delnote]')?.addEventListener('click',()=>{ if(!confirm('删除这本笔记及其全部消息？'))return; DATA.notes=DATA.notes.filter(n=>n.id!==ui.noteId); save(); ui.noteId=null; ui.screen='list'; renderList(); toast('笔记已删除'); });
   c.querySelector('[data-mm-todomode]')?.addEventListener('click',()=>{ ui.todoMode=!ui.todoMode; c.querySelector('[data-mm-todomode]').classList.toggle('on',ui.todoMode); toast(ui.todoMode?'待办模式：新消息带勾选圈':'普通模式'); });
-  c.querySelector('[data-mm-emoji]')?.addEventListener('click',()=>{ const p=$('mmEmojiPop'); if(p) p.hidden=!p.hidden; });
-  c.querySelectorAll('[data-mm-emoji-pick]').forEach(b=>b.addEventListener('click',()=>{ const inp=$('mmChatInput'); if(inp){ inp.value+=(inp.value?' ':'')+b.dataset.mmEmojiPick; inp.focus(); } const p=$('mmEmojiPop'); if(p) p.hidden=true; }));
+  // 图片上传：点图片图标选择图片，压缩后作为图片消息发送
+  c.querySelector('[data-mm-image]')?.addEventListener('click',()=>$('mmChatImageFile')?.click());
+  $('mmChatImageFile')?.addEventListener('change',e=>{
+    const file=e.target.files&&e.target.files[0]; if(!file) return;
+    if(!/^image\//.test(file.type)){ toast('请选择图片文件'); e.target.value=''; return; }
+    toast('图片处理中…');
+    compressImg(file,1000,.68).then(data=>{ sendImageMsg(data); toast('图片已发送 🖼️'); }).catch(()=>toast('图片处理失败'));
+    e.target.value='';
+  });
   bindMsgList();
   const inp=$('mmChatInput');
   inp?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); sendMsg(); } });
@@ -344,8 +349,29 @@ function bindChat(){
 /* 仅消息气泡的勾选/编辑：每次刷新消息列表后重绑，避免重复绑定输入栏按钮 */
 function bindMsgList(){
   const c=container;
-  c.querySelectorAll('[data-mm-msg-toggle]').forEach(b=>b.addEventListener('click',()=>{ const n=curNote(); if(!n)return; const m=n.msgs.find(x=>x.id===b.dataset.mmMsgToggle); if(!m)return; m.done=!m.done; n.updated=nowISO(); save(); const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(n); bindMsgList(); toast(m.done?'完成啦 ✓':'已取消完成'); }));
+  c.querySelectorAll('[data-mm-msg-toggle]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); const n=curNote(); if(!n)return; const m=n.msgs.find(x=>x.id===b.dataset.mmMsgToggle); if(!m)return; m.done=!m.done; n.updated=nowISO(); save(); const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(n); bindMsgList(); toast(m.done?'完成啦 ✓':'已取消完成'); }));
   c.querySelectorAll('[data-mm-msg-edit]').forEach(b=>b.addEventListener('click',()=>openMsgForm(b.dataset.mmMsgEdit)));
+  // 点击图片放大查看（阻止冒泡，避免触发编辑）
+  c.querySelectorAll('[data-mm-imgview]').forEach(img=>img.addEventListener('click',e=>{ e.stopPropagation(); openImgViewer(img.src); }));
+}
+/* 发送图片消息 */
+function sendImageMsg(data){
+  const n=curNote(); if(!n) return;
+  n.msgs.push({id:mid(),text:'',time:nowISO(),type:'me',todo:ui.todoMode,done:false,icon:'',img:data,color:BUBBLE_GREEN});
+  n.updated=nowISO(); save();
+  const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(n);
+  bindMsgList(); scrollBottom();
+}
+/* 图片放大查看 */
+function openImgViewer(src){
+  let v=$('mmImgViewer');
+  if(!v){
+    v=document.createElement('div'); v.id='mmImgViewer'; v.className='mm-img-viewer'; v.hidden=true;
+    v.innerHTML='<img src="" alt="图片预览"><div class="mm-img-viewer-tip">点击任意处关闭</div>';
+    document.body.appendChild(v);
+    v.addEventListener('click',()=>v.hidden=true);
+  }
+  v.querySelector('img').src=src; v.hidden=false;
 }
 function sendMsg(){
   const n=curNote(); if(!n) return;
@@ -571,7 +597,7 @@ function openMsgForm(id){
     $('mmgSave').addEventListener('click',()=>{
       const nn=curNote(); if(!nn) return;
       const mm=nn.msgs.find(x=>x.id===div._id); if(!mm) return;
-      const v=$('mmgText').value.trim(); if(!v){ toast('内容不能为空'); return; }
+      const v=$('mmgText').value.trim(); if(!v && !mm.img){ toast('内容不能为空'); return; }
       mm.text=v; nn.updated=nowISO(); save(); div.hidden=true;
       const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(nn);
       bindMsgList(); toast('已更新');
@@ -661,7 +687,7 @@ function exportRows(){
   const rows=[];
   DATA.notes.forEach(n=>{
     if(!n.msgs.length) rows.push([n.name,n.icon,n.color,n.desc,n.group,n.fav?'是':'','','','','','','']);
-    n.msgs.forEach(m=>rows.push([n.name,n.icon,n.color,n.desc,n.group,n.fav?'是':'',m.text,(m.time||'').replace('T',' '),m.type==='sys'?'系统':'我',m.todo?'是':'否',m.done?'是':'否',m.icon||'']));
+    n.msgs.forEach(m=>rows.push([n.name,n.icon,n.color,n.desc,n.group,n.fav?'是':'',m.text||(m.img?'[图片]':''),(m.time||'').replace('T',' '),m.type==='sys'?'系统':'我',m.todo?'是':'否',m.done?'是':'否',m.icon||'']));
   });
   return [['自言自语',head,rows,[16,8,12,20,12,8,36,20,8,8,8,8]]];
 }
