@@ -986,6 +986,23 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 .hab-month-nav .hmn-label{font-size:14px;font-weight:800;color:var(--ink);background:var(--surface);border:2px solid var(--ink);border-radius:9px;padding:5px 14px;min-width:120px;text-align:center;box-shadow:var(--px-shadow-sm);cursor:pointer;white-space:nowrap}
 .hab-month-nav .hmn-label:active{transform:translate(2px,2px);box-shadow:none}
 .hab-month-nav .hmn-label::after{content:' ▾';font-size:11px;color:var(--ink-3)}
+/* 今日待打卡 */
+.hab-today-box{margin-bottom:14px;padding:12px 13px;background:linear-gradient(135deg,#fff4dc,#ffe9c8);border:2px solid var(--ink);border-radius:14px;box-shadow:var(--px-shadow)}
+.hab-today-box.all-done{background:linear-gradient(135deg,#eaf6ea,#dff0df)}
+.htb-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.htb-title{font-size:14px;font-weight:800;color:var(--ink)}
+.htb-date{font-size:11px;font-weight:700;color:#a8701f;background:#fff8e8;border:1.5px solid #e8c98a;border-radius:8px;padding:3px 8px}
+.all-done .htb-date{color:#2f7d4f;background:#eef8ee;border-color:#a9d4ac}
+.htb-list{display:flex;flex-direction:column;gap:8px}
+.htb-item{display:flex;align-items:center;gap:10px;background:var(--surface);border:2px solid var(--ink);border-radius:11px;padding:8px 10px;box-shadow:var(--px-shadow-sm)}
+.htb-emoji{width:36px;height:36px;flex-shrink:0;border:2px solid var(--ink);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:19px}
+.htb-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.htb-info b{font-size:13.5px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.htb-info small{font-size:10.5px;color:var(--ink-3);font-weight:600}
+.htb-btn{padding:7px 12px;border:2px solid var(--ink);border-radius:9px;background:#e8912d;color:#fff;font-size:12px;font-weight:800;box-shadow:var(--px-shadow-sm);white-space:nowrap}
+.htb-btn:active{transform:translate(2px,2px);box-shadow:none}
+.htb-empty,.htb-alldone{padding:16px 12px;text-align:center;font-size:12.5px;font-weight:700;color:var(--ink-2);border:2px dashed var(--line);border-radius:10px;background:var(--surface)}
+.htb-alldone{color:#2f7d4f;border-color:#a9d4ac;background:#f2faf2}
 .hab-hero{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;margin-bottom:14px;background:linear-gradient(135deg,#dff0df,#e8f5d9);border:2px solid var(--ink);border-radius:14px;box-shadow:var(--px-shadow)}
 .hab-hero-l{display:flex;align-items:baseline;gap:6px}
 .hab-hero-big{font-size:34px;color:#2f7d4f;line-height:1}
