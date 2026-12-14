@@ -1,17 +1,35 @@
 /* ==================== 习惯打卡：把坚持画成看得见的样子（无分数版） ==================== */
 (function(){
 const KEY='habit_workbench_v1';
-let DATA=load(), container=null;
+let DATA, container=null;
 const COLORS=['#F26D6D','#F5A65B','#F2CE5B','#7FC98B','#5FC7CE','#5B9BE8','#7C8DE8','#E88FB5','#C9A9A0','#B08BE0','#8ED0E8','#F0A0A0'];
 const EMOJIS=['🌅','🏃','📚','💧','🧘','🥗','🌙','✍️','🎧','🚭','🧹','💪','🎨','🐶','☀️','🍎'];
 const WEEK=['日','一','二','三','四','五','六'];
+/* 注意：必须在 COLORS 等常量初始化之后再 load()，否则 normalize() 访问 COLORS 会触发 TDZ，
+   被 catch 吞掉后误判为空数据并覆盖已有习惯（曾导致习惯隔天消失） */
+DATA=load();
 function bid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function $(id){ return document.getElementById(id); }
 function toast(msg){ if(window.__wbToast) window.__wbToast(msg); }
 function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function curMonth(){ return todayStr().slice(0,7); }
-function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&Array.isArray(d.habits)) return normalize(d); }catch(e){} const s=seed(); save(s); return s; }
+/* 安全读取：无任何数据时才写入空种子；已有数据即使损坏也保留原文，绝不静默覆盖 */
+function load(){
+  let raw=null;
+  try{ raw=localStorage.getItem(KEY); }catch(e){}
+  if(raw){
+    try{ const d=JSON.parse(raw); if(d&&Array.isArray(d.habits)) return normalize(d); }
+    catch(e){
+      // 数据异常时保留原始内容，供用户导出/人工恢复，不覆盖
+      try{ localStorage.setItem(KEY,raw); }catch(e2){}
+      return {habits:[],categories:[]};
+    }
+  }
+  const s=seed();
+  try{ localStorage.setItem(KEY,JSON.stringify(s)); }catch(e){}
+  return s;
+}
 function save(d){ localStorage.setItem(KEY,JSON.stringify(d||DATA)); }
 function normalize(d){ d.habits=(d.habits||[]).map(h=>Object.assign({color:COLORS[0],desc:'',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,times:1,reminder:'',start:curMonth()+'-01',checks:[]},h)); d.categories=d.categories||[]; return d; }
 function seed(){ return {habits:[],categories:[]}; }
