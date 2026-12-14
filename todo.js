@@ -1,7 +1,7 @@
 /* ==================== 待办：清单 + 已完成待办日历（无分数版） ==================== */
 (function(){
 const KEY='todo_workbench_v1';
-let DATA=load(), container=null;
+let DATA=load(), container=null, opts={};
 const EMOJIS=['✍️','📝','🛒','📞','🧹','💼','📚','🏃','💊','🎁','✈️','💡'];
 function bid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -9,23 +9,28 @@ function $(id){ return document.getElementById(id); }
 function toast(msg){ if(window.__wbToast) window.__wbToast(msg); }
 function pad(n){ return String(n).padStart(2,'0'); }
 function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function monthLabel(ym){ if(!ym||ym==='all') return '全部月份'; const [y,m]=ym.split('-').map(Number); return y+'年'+m+'月'; }
 function nowTime(){ const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); }
 function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&Array.isArray(d.items)) return normalize(d); }catch(e){} const s=seed(); save(s); return s; }
 function save(d){ localStorage.setItem(KEY,JSON.stringify(d||DATA)); }
 function normalize(d){ d.items=(d.items||[]).map(t=>Object.assign({done:false,doneTime:'',category:'',emoji:'✍️',created:''},t)); d.categories=d.categories||[]; return d; }
 function seed(){ return {items:[],categories:[]}; }
 
-function renderInto(c){ container=c; render(); }
+/* 待办归属月份：按创建日归属，切换完成状态不会跨月跳动 */
+function itemMonth(t){ return (t.created||'').slice(0,7); }
+function renderInto(c,o){ container=c; opts=o||{}; render(); }
 function render(){
   if(!container) return;
   const cats=DATA.categories||[];
   const cur=render.cat||'__all__';
+  const ym=opts.embedded?(opts.month||'all'):'all'; // 待办仅存在于合并视图
   const all=DATA.items||[];
-  const pending=all.filter(t=>!t.done);
+  const monthItems=ym==='all'?all:all.filter(t=>itemMonth(t)===ym);
+  const pending=monthItems.filter(t=>!t.done);
+  const doneCount=monthItems.filter(t=>t.done).length;
   const shown=cur==='__all__'?pending:pending.filter(t=>t.category===cur);
-  const doneCount=all.filter(t=>t.done).length;
   container.innerHTML=`
-    <div class="view-head"><div class="greeting">把要做的事，一件件划掉</div><div class="view-title">📝 待办</div><div class="view-sub">已完成 ${doneCount} 件 · 待办 ${pending.length} 件</div></div>
+    ${opts.embedded?'':`<div class="view-head"><div class="greeting">把要做的事，一件件划掉</div><div class="view-title">📝 待办</div><div class="view-sub">已完成 ${doneCount} 件 · 待办 ${pending.length} 件</div></div>`}
     <div class="td-top">
       <div class="td-cats">
         ${['__all__',...cats].map(cat=>`<button class="td-cat ${cur===cat?'active':''}" data-td-cat="${esc(cat)}">${cat==='__all__'?'全部':esc(cat)}</button>`).join('')}
@@ -35,8 +40,9 @@ function render(){
         <svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14l2 2 4-4"/></svg>
       </button>
     </div>
+    <div class="td-subline">${monthLabel(ym)} · 已完成 ${doneCount} 件 · 待办 ${pending.length} 件</div>
     <div class="td-list">
-      ${shown.length?shown.map(itemHtml).join(''):'<div class="td-empty">待办清空啦，享受当下 ✨</div>'}
+      ${shown.length?shown.map(itemHtml).join(''):'<div class="td-empty">这里没有待办啦，享受当下 ✨</div>'}
     </div>
     <div class="td-addbar">
       <input type="text" id="tdInput" placeholder="请输入待办内容" maxlength="120">
@@ -75,7 +81,9 @@ function bind(){
     const text=inp.value.trim(); if(!text){ toast('请输入待办内容'); return; }
     const emo=$('tdEmoji').value.trim()||'✍️';
     const cat=render.cat&&render.cat!=='__all__'?render.cat:'';
-    DATA.items.push({id:bid(),text,emoji:emo,category:cat,done:false,doneTime:'',created:todayStr()+' '+nowTime()});
+    const ym=opts.embedded?(opts.month||'all'):'all';
+    const createdDay=ym!=='all'?ym+'-'+String(new Date().getDate()).padStart(2,'0'):todayStr();
+    DATA.items.push({id:bid(),text,emoji:emo,category:cat,done:false,doneTime:'',created:createdDay+' '+nowTime()});
     save(); render(); toast('已添加待办');
     setTimeout(()=>{ const el=$('tdInput'); if(el) el.focus(); },50);
   };
@@ -99,7 +107,8 @@ function openEdit(id){
 }
 /* ---------- 已完成的待办（按日期分组） ---------- */
 function openDone(){
-  const done=DATA.items.filter(t=>t.done);
+  const ym=opts.embedded?(opts.month||'all'):'all';
+  const done=DATA.items.filter(t=>t.done && (ym==='all'||itemMonth(t)===ym));
   const groups={};
   done.forEach(t=>{
     const d=(t.doneTime||'').slice(0,10)||'未记录结束时间';
