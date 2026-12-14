@@ -162,9 +162,9 @@ function listHTML(){
     const preview=last?((last.todo?(last.done?'✓ ':'○ '):'')+(last.type==='sys'?'[系统] ':'')+last.text):'暂无内容';
     return `<div class="mm-swipe" data-swipe>
       <div class="mm-swipe-actions">
-        <button class="mm-sw-act pin" data-mm-pin="${n.id}" title="置顶/取消置顶">${n.pinned?'取消置顶':'📌置顶'}</button>
-        <button class="mm-sw-act edit" data-mm-editnote="${n.id}" title="编辑">✏️ 编辑</button>
-        <button class="mm-sw-act del" data-mm-delnote="${n.id}" title="删除">🗑 删除</button>
+        <button class="mm-sw-act pin ${n.pinned?'on':''}" data-mm-pin="${n.id}" title="置顶/取消置顶">${n.pinned?'取消':'置顶'}</button>
+        <button class="mm-sw-act edit" data-mm-editnote="${n.id}" title="编辑">编辑</button>
+        <button class="mm-sw-act del" data-mm-delnote="${n.id}" title="删除">删除</button>
       </div>
       <div class="mm-note-card" data-mm-open="${n.id}">
         ${n.pinned?'<span class="mm-pinned-tag">📌</span>':''}
