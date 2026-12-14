@@ -111,7 +111,7 @@ function ensureOverlay(){
           ${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}月</option>`).join('')}
         </select></div>
         <div class="field"><label>存入总额 <span class="req">*</span> <span class="unit">元</span></label><input type="number" id="msFAmount" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
-        <div class="field"><label>备注</label><input type="text" id="msFNote" placeholder="如：奖金、利息结算1400" maxlength="80"></div>
+        <div class="field"><label>备注</label><input type="text" id="msFNote" placeholder="" maxlength="80"></div>
         <div class="form-actions">
           <button type="button" class="btn danger" id="msFDelete" hidden>删除</button>
           <button type="button" class="btn ghost" id="msFCancel">取消</button>
