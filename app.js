@@ -81,7 +81,7 @@ function compressImage(file, maxEdge, quality){
 const LEDGERS = {
   savings: {
     key:'savings_workbench_v1', name:'存款台账', addLabel:'记一笔存款', catLabel:'资产类别',
-    searchPh:'搜索备注、平台、类别…', notePh:'如：结婚、给莫爸、稳利财盈利结算…',
+    searchPh:'搜索备注、平台、类别…', notePh:'',
     categories:['定期存款','大额存单','债券-稳健','债券-保险','股票','基金/理财','公积金','养老金','实体黄金','共同账户','活期/现金','其他'],
     cols:['归属','资产类别','金额','机构平台','数量克数','存入日期','到期日期','备注','金价(元/克)'],
     widths:[8,14,14,14,11,12,12,24,12], sheetName:'存款台账', filePrefix:'存款台账',
