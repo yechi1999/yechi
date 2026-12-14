@@ -26,6 +26,7 @@ const SYMBOLS=['😀','😂','🥰','😍','🤔','😴','😎','🥳','😭','�
 let DATA=load();
 let container=null;
 let ui={screen:'list',tab:'notes',noteId:null,filter:'all',group:'all',query:'',searchOpen:false,todoMode:false};
+let openSwipe=null, swipeJustEnded=false;
 let editingNote=null, pickIcon='', pickColor=COLORS[0], pickGroup='';
 
 /* ---------- 工具 ---------- */
@@ -72,7 +73,7 @@ function normalize(d){
   out.notes=notes.filter(n=>n&&typeof n==='object').map(n=>({
     id:n.id||bid(), name:String(n.name||'未命名笔记'), desc:String(n.desc||''),
     icon:String(n.icon||'📝'), color:n.color||COLORS[0], group:String(n.group||''),
-    bg:String(n.bg||''), fav:!!n.fav, unread:+n.unread||0,
+    bg:String(n.bg||''), fav:!!n.fav, pinned:!!n.pinned, unread:+n.unread||0,
     created:n.created||nowISO(), updated:n.updated||nowISO(),
     msgs:(Array.isArray(n.msgs)?n.msgs:[]).filter(m=>m&&m.text).map(m=>({
       id:m.id||mid(), text:String(m.text||''), time:m.time||nowISO(),
@@ -120,7 +121,8 @@ function visibleNotes(){
   if(ui.filter==='fav') list=list.filter(n=>n.fav);
   if(ui.group!=='all') list=list.filter(n=>n.group===ui.group);
   if(ui.query){ const q=ui.query.toLowerCase(); list=list.filter(n=>((n.name||'')+' '+(n.desc||'')+' '+n.msgs.map(m=>m.text).join(' ')).toLowerCase().indexOf(q)>=0); }
-  return list.sort((a,b)=>(b.updated||'').localeCompare(a.updated||''));
+  // 置顶优先，其后按更新时间倒序
+  return list.sort((a,b)=>((b.pinned?1:0)-(a.pinned?1:0))||(b.updated||'').localeCompare(a.updated||''));
 }
 function renderList(){
   setImmersive(false);
@@ -158,29 +160,101 @@ function listHTML(){
   return chips+`<div class="mm-notes">${notes.map(n=>{
     const last=n.msgs[n.msgs.length-1];
     const preview=last?((last.todo?(last.done?'✓ ':'○ '):'')+(last.type==='sys'?'[系统] ':'')+last.text):'暂无内容';
-    return `<div class="mm-note-card" data-mm-open="${n.id}">
-      <div class="mm-nc-icon" style="background:${n.color==='rainbow'?'linear-gradient(135deg,#f26d6d,#f2ce5b,#7fc98b,#5bc7ce,#8e7ce8)':esc(n.color)}">${esc(n.icon||'📝')}${n.unread?'<i class="mm-nc-badge">'+n.unread+'</i>':''}</div>
-      <div class="mm-nc-main">
-        <div class="mm-nc-name">${esc(n.name)}${n.msgs.length?' <span>('+n.msgs.length+')</span>':''}</div>
-        <div class="mm-nc-preview">${esc(preview)}</div>
+    return `<div class="mm-swipe" data-swipe>
+      <div class="mm-swipe-actions">
+        <button class="mm-sw-act pin" data-mm-pin="${n.id}" title="置顶/取消置顶">${n.pinned?'取消置顶':'📌置顶'}</button>
+        <button class="mm-sw-act edit" data-mm-editnote="${n.id}" title="编辑">✏️ 编辑</button>
+        <button class="mm-sw-act del" data-mm-delnote="${n.id}" title="删除">🗑 删除</button>
       </div>
-      <div class="mm-nc-side"><span class="mm-nc-time">${hhmm(n.updated)}</span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+      <div class="mm-note-card" data-mm-open="${n.id}">
+        ${n.pinned?'<span class="mm-pinned-tag">📌</span>':''}
+        <div class="mm-nc-icon" style="background:${n.color==='rainbow'?'linear-gradient(135deg,#f26d6d,#f2ce5b,#7fc98b,#5bc7ce,#8e7ce8)':esc(n.color)}">${esc(n.icon||'📝')}${n.unread?'<i class="mm-nc-badge">'+n.unread+'</i>':''}</div>
+        <div class="mm-nc-main">
+          <div class="mm-nc-name">${esc(n.name)}${n.msgs.length?' <span>('+n.msgs.length+')</span>':''}</div>
+          <div class="mm-nc-preview">${esc(preview)}</div>
+        </div>
+        <div class="mm-nc-side"><span class="mm-nc-time">${hhmm(n.updated)}</span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+      </div>
     </div>`;
   }).join('')}</div>`;
 }
 function bindList(){
   const c=container;
+  openSwipe=null;
   c.querySelectorAll('[data-mm-tab]').forEach(b=>b.addEventListener('click',()=>{ ui.tab=b.dataset.mmTab; renderList(); }));
   c.querySelector('[data-mm-search]')?.addEventListener('click',()=>{ ui.searchOpen=!ui.searchOpen; if(!ui.searchOpen)ui.query=''; renderList(); });
   c.querySelector('[data-mm-search-close]')?.addEventListener('click',()=>{ ui.searchOpen=false; ui.query=''; renderList(); });
-  const si=$('mmSearchInput'); si?.addEventListener('input',()=>{ ui.query=si.value.trim(); const p=$('mmPanel'); if(p) p.innerHTML=listHTML(); bindPanelFilters(); });
+  const si=$('mmSearchInput'); si?.addEventListener('input',()=>{ ui.query=si.value.trim(); const p=$('mmPanel'); if(p){ p.innerHTML=listHTML(); bindPanelFilters(); bindSwipes(); } });
   c.querySelector('[data-mm-fav]')?.addEventListener('click',()=>{ ui.filter=ui.filter==='fav'?'all':'fav'; ui.tab='notes'; renderList(); });
   c.querySelectorAll('[data-mm-add]').forEach(b=>b.addEventListener('click',()=>openNoteForm(null)));
   c.querySelectorAll('[data-mm-open]').forEach(b=>b.addEventListener('click',()=>{
+    if(swipeJustEnded) return; // 刚结束左滑，吞掉这一次点击
+    if(openSwipe){ closeAllSwipe(); return; } // 有卡片处于左滑状态，先收起
     ui.noteId=b.dataset.mmOpen; ui.screen='chat'; ui.todoMode=false;
     const n=curNote(); if(n){ n.unread=0; save(); }
     render();
   }));
+  // 左滑操作区按钮
+  c.querySelectorAll('[data-mm-pin]').forEach(b=>b.addEventListener('click',()=>{
+    const n=DATA.notes.find(x=>x.id===b.dataset.mmPin); if(!n)return;
+    // 不刷新 updated：置顶靠 pinned 字段排序，取消置顶后回到原时间顺序，更符合直觉
+    n.pinned=!n.pinned; save(); renderList(); toast(n.pinned?'已置顶 📌':'已取消置顶');
+  }));
+  c.querySelectorAll('[data-mm-editnote]').forEach(b=>b.addEventListener('click',()=>{ closeAllSwipe(); openNoteForm(b.dataset.mmEditnote); }));
+  c.querySelectorAll('[data-mm-delnote]').forEach(b=>b.addEventListener('click',()=>{
+    const n=DATA.notes.find(x=>x.id===b.dataset.mmDelnote); if(!n)return;
+    if(!confirm('删除《'+n.name+'》及其全部消息？'))return;
+    DATA.notes=DATA.notes.filter(x=>x.id!==n.id); save(); renderList(); toast('笔记已删除');
+  }));
+  bindSwipes();
+}
+/* ---------- 笔记卡片左滑手势 ---------- */
+function closeAllSwipe(){
+  if(!container) return;
+  container.querySelectorAll('.mm-swipe.open').forEach(s=>{
+    s.classList.remove('open');
+    const card=s.querySelector('.mm-note-card'); if(card) card.style.transform='';
+  });
+  openSwipe=null;
+}
+function bindSwipes(){
+  if(!container) return;
+  container.querySelectorAll('.mm-swipe').forEach(sw=>{
+    const card=sw.querySelector('.mm-note-card'); if(!card) return;
+    let sx=0, sy=0, dx=0, dragging=false, decided=false, horiz=false, startOpen=false;
+    const openW=()=>{ const a=sw.querySelector('.mm-swipe-actions'); return a?a.offsetWidth:240; };
+    card.addEventListener('touchstart',e=>{
+      if(e.touches.length!==1) return;
+      sx=e.touches[0].clientX; sy=e.touches[0].clientY;
+      dx=0; dragging=true; decided=false; horiz=false;
+      startOpen=sw.classList.contains('open');
+    },{passive:true});
+    card.addEventListener('touchmove',e=>{
+      if(!dragging) return;
+      const mx=e.touches[0].clientX-sx, my=e.touches[0].clientY-sy;
+      if(!decided){
+        if(Math.abs(mx)<6 && Math.abs(my)<6) return;
+        decided=true; horiz=Math.abs(mx)>Math.abs(my);
+        if(horiz && openSwipe && openSwipe!==sw){ // 打开别的卡片时先收起
+          openSwipe.classList.remove('open'); const oc=openSwipe.querySelector('.mm-note-card'); if(oc) oc.style.transform='';
+        }
+      }
+      if(!horiz) return;
+      e.preventDefault();
+      let base=startOpen?-openW():0;
+      let x=base+mx; const lo=-openW();
+      if(x>0) x=0; if(x<lo) x=lo;
+      dx=x; card.style.transform='translateX('+x+'px)';
+    },{passive:false});
+    card.addEventListener('touchend',()=>{
+      if(!dragging) return; dragging=false;
+      if(!decided||!horiz) return;
+      const lo=-openW();
+      if(dx<lo/2){ sw.classList.add('open'); card.style.transform='translateX('+lo+'px)'; openSwipe=sw; }
+      else { sw.classList.remove('open'); card.style.transform=''; if(openSwipe===sw) openSwipe=null; }
+      swipeJustEnded=true; setTimeout(()=>{ swipeJustEnded=false; },80);
+    });
+  });
 }
 function bindPanelFilters(){
   const c=container;
