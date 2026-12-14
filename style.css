@@ -143,6 +143,14 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .dot-personal{background:#8fd8bd}
 .dot-family{background:#e6c98a}
+/* 公积金 / 养老金 手动计入 */
+.summary-extra{display:flex;gap:10px;margin-top:13px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16)}
+.extra-item{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.extra-item .split-label{opacity:.85}
+.extra-item .split-label svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.extra-item input{width:100%;height:32px;border:1.5px solid rgba(255,255,255,.3);border-radius:9px;background:rgba(255,255,255,.12);color:#fff;padding:0 10px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;outline:none}
+.extra-item input::placeholder{color:rgba(255,255,255,.5)}
+.extra-item input:focus{border-color:#fff;background:rgba(255,255,255,.2)}
 .split-divider{width:1px;height:32px;background:rgba(255,255,255,.18)}
 
 /* ============ 洞察卡 ============ */
@@ -200,6 +208,12 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .rec-date{font-size:10.5px;color:var(--ink-3)}
 .rec-date.soon{color:#9a7328}
 .rec-date.due{color:var(--danger)}
+/* 当日到期高亮 */
+.rec-date.today{color:#fff;background:var(--danger);border-radius:6px;padding:2px 6px;font-weight:800;animation:duePulse 1.4s ease-in-out infinite}
+.insight-card.has-today-due{border-color:var(--danger);box-shadow:0 0 0 3px rgba(192,82,74,.14),var(--px-shadow-sm)}
+.today-due-row{background:#fff2f1;border-radius:8px;padding:2px 4px}
+.remind-tag.today{background:var(--danger)!important;color:#fff!important;font-weight:800}
+@keyframes duePulse{0%,100%{opacity:1}50%{opacity:.62}}
 .empty-state{text-align:center;padding:44px 20px;color:var(--ink-3)}
 .empty-state svg{width:52px;height:52px;stroke-width:1.4;opacity:.5;margin-bottom:10px}
 .empty-state p{font-size:14px;margin:0 0 14px}
@@ -1256,6 +1270,16 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 .mm-search button{width:40px;height:40px;flex-shrink:0;border:2px solid var(--ink);border-radius:11px;background:var(--surface-2);font-weight:800;box-shadow:var(--px-shadow-sm)}
 /* 笔记列表卡片 */
 .mm-notes{display:flex;flex-direction:column;gap:10px}
+/* 笔记卡片左滑操作 */
+.mm-swipe{position:relative;overflow:hidden;border-radius:15px;touch-action:pan-y}
+.mm-swipe-actions{position:absolute;top:0;right:0;bottom:0;display:flex;align-items:stretch;gap:6px;padding:0 8px;background:var(--surface-2);border:2px solid var(--ink);border-radius:15px}
+.mm-sw-act{width:56px;border-radius:10px;font-size:11px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:center;padding:0 3px;text-align:center;line-height:1.2;white-space:nowrap;overflow:hidden}
+.mm-sw-act.pin{background:#c8952e}
+.mm-sw-act.edit{background:#3a7fb8}
+.mm-sw-act.del{background:var(--danger)}
+.mm-swipe-actions .mm-sw-act:active{filter:brightness(.9)}
+.mm-note-card{position:relative;z-index:1;transition:transform .18s ease;touch-action:pan-y}
+.mm-pinned-tag{position:absolute;top:-8px;left:-6px;font-size:15px;z-index:2;filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
 .mm-note-card{display:flex;align-items:center;gap:12px;background:var(--surface);border:2px solid var(--ink);border-radius:15px;box-shadow:var(--px-shadow-sm);padding:12px}
 .mm-nc-icon{width:50px;height:50px;flex-shrink:0;border:2px solid var(--ink);border-radius:13px;box-shadow:var(--px-shadow-sm);display:flex;align-items:center;justify-content:center;font-size:25px;position:relative;color:#fff}
 .mm-nc-badge{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 4px;background:var(--danger);color:#fff;border:2px solid var(--ink);border-radius:10px;font-size:10px;font-style:normal;font-weight:800;display:flex;align-items:center;justify-content:center}
