@@ -83,17 +83,15 @@ const LEDGERS = {
     key:'savings_workbench_v1', name:'存款台账', addLabel:'记一笔存款', catLabel:'资产类别',
     searchPh:'搜索备注、平台、类别…', notePh:'如：结婚、给莫爸、稳利财盈利结算…',
     categories:['定期存款','大额存单','债券-稳健','债券-保险','股票','基金/理财','公积金','养老金','实体黄金','共同账户','活期/现金','其他'],
-    cols:['归属','资产类别','金额','机构平台','数量克数','存入日期','到期日期','备注','金价(元/克)','结转本金','本金年份'],
-    widths:[8,14,14,14,11,12,12,24,12,12,10], sheetName:'存款台账', filePrefix:'存款台账',
-    sorts:[['amount','金额'],['maturity','到期'],['start','存入']],
-    insight1Title:'分年度存款', insight2Title:'到期提醒',
+    cols:['归属','资产类别','金额','机构平台','数量克数','存入日期','到期日期','备注','金价(元/克)'],
+    widths:[8,14,14,14,11,12,12,24,12], sheetName:'存款台账', filePrefix:'存款台账',
+    sorts:[['maturity','到期'],['amount','金额'],['start','存入']],
+    insight1Title:'到期提醒', insight2Title:'到期提醒',
     fields:[
       {id:'platform',label:'机构 / 平台',type:'text',ph:'如：建行、招商'},
       {id:'quantity',label:'数量 / 克数',type:'text',ph:'黄金克数等'},
       {id:'start',label:'存入日期',type:'date'},
-      {id:'maturity',label:'到期日期',type:'date'},
-      {id:'carry',label:'上年结转本金',type:'number',ph:'到期续存时填，如 1000'},
-      {id:'carryYear',label:'本金所属年份',type:'number',ph:'如 2025'}
+      {id:'maturity',label:'到期日期',type:'date'}
     ]
   },
   expense: {
@@ -146,7 +144,7 @@ let planTab = localStorage.getItem('wb_plan_tab_v1') || 'todo'; // 清单页默�
 if(planTab!=='todo' && planTab!=='wish') planTab='todo';
 let ledgerId = (view==='savings'||view==='expense') ? view : 'savings';
 let ledgerRecords = loadLedger();
-let lstate = { owner:'all', category:'all', sort:'amount', query:'' };
+let lstate = { owner:'all', category:'all', sort:LEDGERS[ledgerId].sorts[0][0], query:'' };
 let sortIdx = 0, editingId = null;
 
 /* ==================== 通用工具 ==================== */
@@ -344,7 +342,8 @@ function viewHome(){
   const timeStr = String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
   const savings = loadDataByKey('savings_workbench_v1');
   const expense = loadDataByKey('expense_workbench_v1');
-  const totalSave = savings.reduce((s,r)=>s+(+r.amount||0),0);
+  const homeExtra=getSavingsExtra();
+  const totalSave = savings.reduce((s,r)=>s+(+r.amount||0),0)+homeExtra.gjj+homeExtra.ylj;
   const personal = savings.filter(r=>r.owner==='personal').reduce((s,r)=>s+(+r.amount||0),0);
   const family = savings.filter(r=>r.owner==='family').reduce((s,r)=>s+(+r.amount||0),0);
   const monthExp = expense.filter(r=>(r.date||'').startsWith(todayStr().slice(0,7))).reduce((s,r)=>s+(+r.amount||0),0);
@@ -392,7 +391,7 @@ function viewHome(){
 
     ${window.FortuneModule?window.FortuneModule.cardHtml():''}
 
-    <div class="overview-hero">
+    <div class="overview-hero" data-go="savings">
       <div class="oh-label">总存款 <button class="money-eye" id="moneyEye" title="显示/隐藏金额">${eye}</button></div>
       <div class="oh-amount">${M(totalSave)}</div>
       <div class="oh-row">
@@ -408,9 +407,8 @@ function viewHome(){
     </div>`:''}
 
     <div class="ov-grid">
-      <div class="ov-card"><div class="oc-top">${CAT_ICON['买菜']||defaultIcon()} 本月花销</div><div class="oc-val">${M(monthExp)}</div><div class="oc-hint">共 ${expense.filter(r=>(r.date||'').startsWith(todayStr().slice(0,7))).length} 笔</div></div>
-      <div class="ov-card"><div class="oc-top">${CAT_ICON['养老金']||defaultIcon()} 最新体重</div><div class="oc-val">${bs.latestWeight}<small> kg</small></div><div class="oc-hint">${bs.latestDate?bs.latestDate+' 记录':'暂无记录'}</div></div>
-      <div class="ov-card"><div class="oc-top">${CAT_ICON['交通']||defaultIcon()} 本月消耗</div><div class="oc-val">${num(bs.exKcal||0)}<small> 千卡</small></div><div class="oc-hint">运动 ${bs.exDays} 天</div></div>
+      <div class="ov-card" data-go="expense"><div class="oc-top">${CAT_ICON['买菜']||defaultIcon()} 本月花销</div><div class="oc-val">${M(monthExp)}</div><div class="oc-hint">共 ${expense.filter(r=>(r.date||'').startsWith(todayStr().slice(0,7))).length} 笔</div></div>
+      <div class="ov-card" data-go="fitness"><div class="oc-top">${CAT_ICON['交通']||defaultIcon()} 本月消耗</div><div class="oc-val">${num(bs.exKcal||0)}<small> 千卡</small></div><div class="oc-hint">运动 ${bs.exDays} 天</div></div>
       <div class="ov-card" data-go="wish"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg> 已完成心愿</div><div class="oc-val">${wish.done}<small> / ${wish.total} 个</small></div><div class="oc-hint">慢慢实现就好 ✨</div></div>
       <div class="ov-card" data-go="murmur"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5zM8 10h8M8 13h5"/></svg> 自言自语</div><div class="oc-val">${mm.total}<small> 本笔记</small></div><div class="oc-hint">${mm.msgs||0} 条碎碎念 · 说给自己听 💬</div></div>
       <div class="ov-card cd-ov-card ${cdNear?cdNear.cls:''}" data-go="countdown"><div class="oc-top">${NAV.find(n=>n.id==='countdown').icon} 最近的日子</div><div class="oc-val">${cdNear?esc(cdNear.name):'暂无'}<small>${cdNear?esc(cdNear.text):''}</small></div><div class="oc-hint">${cdNear?'点击查看全部倒计时 📅':'去添加一个重要日子 ✨'}</div></div>
@@ -419,7 +417,8 @@ function viewHome(){
 }
 function bindHome(){
   document.querySelectorAll('[data-go]').forEach(el=>el.addEventListener('click',()=>go(el.dataset.go)));
-  $('moneyEye')?.addEventListener('click',()=>{
+  $('moneyEye')?.addEventListener('click',e=>{
+    e.stopPropagation();
     const v=moneyVisible()?'0':'1'; localStorage.setItem(MONEY_VISIBLE_KEY,v); render();
   });
   $('quoteNext')?.addEventListener('click',()=>{ quoteIdx=(quoteIdx+1)%QUOTES.length; $('quoteText').textContent=QUOTES[quoteIdx]; });
@@ -518,9 +517,14 @@ function queryOk(r){
   const hay=[r.note,r.category].concat(cfg().fields.map(f=>r[f.id]||'')).join(' ').toLowerCase();
   return hay.includes(q);
 }
+const SAVINGS_EXTRA_KEY='savings_extra_v1';
+function getSavingsExtra(){ try{ const d=JSON.parse(localStorage.getItem(SAVINGS_EXTRA_KEY))||{}; return {gjj:+d.gjj||0, ylj:+d.ylj||0}; }catch(e){ return {gjj:0,ylj:0}; } }
+function setSavingsExtra(v){ localStorage.setItem(SAVINGS_EXTRA_KEY,JSON.stringify(v)); }
 function viewLedger(){
   const c=cfg();
-  const total=ledgerRecords.reduce((s,r)=>s+(+r.amount||0),0);
+  const extra=ledgerId==='savings'?getSavingsExtra():{gjj:0,ylj:0};
+  const baseTotal=ledgerRecords.reduce((s,r)=>s+(+r.amount||0),0);
+  const total=baseTotal+extra.gjj+extra.ylj;
   const personal=ledgerRecords.filter(r=>r.owner==='personal').reduce((s,r)=>s+(+r.amount||0),0);
   const family=ledgerRecords.filter(r=>r.owner==='family').reduce((s,r)=>s+(+r.amount||0),0);
   const now=new Date();
@@ -538,6 +542,10 @@ function viewLedger(){
         <span class="split-divider"></span>
         <button class="split-item" data-owner="family"><span class="split-label"><i class="dot dot-family"></i>家庭</span><span class="split-value">${fmt(family)}</span></button>
       </div>
+      ${ledgerId==='savings'?`<div class="summary-extra">
+        <label class="extra-item"><span class="split-label">${CAT_ICON['公积金']||''} 公积金</span><input type="number" id="extraGjj" inputmode="decimal" step="0.01" min="0" value="${extra.gjj||''}" placeholder="0.00" title="点击填写，计入总存款"></label>
+        <label class="extra-item"><span class="split-label">${CAT_ICON['养老金']||''} 养老金</span><input type="number" id="extraYlj" inputmode="decimal" step="0.01" min="0" value="${extra.ylj||''}" placeholder="0.00" title="点击填写，计入总存款"></label>
+      </div>`:''}
     </div>
     ${ledgerId==='savings'?'<div id="monthlyPanel"></div>':''}
     <div id="ledgerInsights"></div>
@@ -565,34 +573,16 @@ function renderLedgerParts(){
 function renderInsights(){
   const box=$('ledgerInsights'); if(!box) return;
   if(ledgerId==='savings'){
-    const map={};
-    let hasCarry=false;
-    ledgerRecords.filter(r=>lstate.owner==='all'||r.owner===lstate.owner).forEach(r=>{
-      const amt=+r.amount||0, carry=+r.carry||0;
-      const y=(r.start&&/^\d{4}/.test(r.start))?r.start.slice(0,4):'未标注';
-      // 到期续存：结转本金归原年份，新增部分（利息等）归存入年份
-      if(carry>0&&carry<amt){
-        hasCarry=true;
-        const cy=(r.carryYear&&/^\d{4}/.test(String(r.carryYear)))?String(r.carryYear).slice(0,4):y;
-        if(cy===y){ map[y]=(map[y]||0)+amt; }
-        else{ map[cy]=(map[cy]||0)+carry; map[y]=(map[y]||0)+(amt-carry); }
-      }else{
-        map[y]=(map[y]||0)+amt;
-      }
-    });
-    const entries=Object.entries(map).sort((a,b)=>a[0]==='未标注'?1:b[0]==='未标注'?-1:b[0]-a[0]);
     const soon=ledgerRecords.filter(r=>r.maturity&&daysLeft(r.maturity)!==null&&daysLeft(r.maturity)<=90).sort((a,b)=>daysLeft(a.maturity)-daysLeft(b.maturity));
     const due=soon.filter(r=>daysLeft(r.maturity)<0).length;
+    const todayDue=soon.filter(r=>daysLeft(r.maturity)===0).length;
     box.innerHTML=`
-      <div class="insight-card open">
-        <button class="insight-head" data-toggle-card><span class="insight-title"><svg viewBox="0 0 24 24"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>分年度存款</span><svg viewBox="0 0 24 24" class="chev chev-toggle"><path d="M6 9l6 6 6-6"/></svg></button>
-        <div class="insight-body">${hasCarry?'<div class="insight-note">已按「续存本金归原年份」拆分统计</div>':''}${entries.length?barsHtml(entries):'<div class="insight-empty">暂无数据，记一笔后自动统计</div>'}</div>
-      </div>
-      <div class="insight-card open">
-        <button class="insight-head" data-toggle-card><span class="insight-title"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/></svg>到期提醒</span><span class="badge ${due?'warn':''}">${soon.length}</span><svg viewBox="0 0 24 24" class="chev chev-toggle"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="insight-card open ${todayDue?'has-today-due':''}">
+        <button class="insight-head" data-toggle-card><span class="insight-title"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/></svg>到期提醒${todayDue?' · 今天到期 '+todayDue+' 笔':''}</span><span class="badge ${(due||todayDue)?'warn':''}">${soon.length}</span><svg viewBox="0 0 24 24" class="chev chev-toggle"><path d="M6 9l6 6 6-6"/></svg></button>
         <div class="insight-body">${soon.length?soon.map(r=>{
-          const d=daysLeft(r.maturity); const tag=d<0?['已到期','due']:d<=30?[d+'天','soon']:[d+'天','later'];
-          return `<div class="year-row"><span class="remind-tag" style="width:52px;font-size:10px;padding:2px 5px;border-radius:6px;background:var(--brand-soft);color:var(--brand);flex-shrink:0">${tag[0]}</span><span class="year-label" style="width:auto;flex:1;text-align:left">${esc(r.category||'存款')}${r.platform?' · '+esc(r.platform):''}</span><span class="year-val">${fmt(r.amount)}</span></div>`;
+          const d=daysLeft(r.maturity);
+          const tag=d===0?['今天到期','today']:d<0?['已到期','due']:d<=30?[d+'天','soon']:[d+'天','later'];
+          return `<div class="year-row ${d===0?'today-due-row':''}"><span class="remind-tag ${d===0?'today':''}" style="width:56px;font-size:10px;padding:2px 5px;border-radius:6px;background:var(--brand-soft);color:var(--brand);flex-shrink:0">${tag[0]}</span><span class="year-label" style="width:auto;flex:1;text-align:left">${esc(r.category||'存款')}${r.platform?' · '+esc(r.platform):''}</span><span class="year-val">${fmt(r.amount)}</span></div>`;
         }).join(''):'<div class="insight-empty">90 天内没有到期的存款</div>'}</div>
       </div>`;
   } else {
@@ -646,10 +636,10 @@ function renderLedgerList(){
     html+=`<div class="record-list">${list.map(r=>{
       let dateHtml='';
       if(ledgerId==='savings'){
-        if(r.maturity){ const d=daysLeft(r.maturity); const cls=d<0?'due':d<=30?'soon':''; dateHtml=`<span class="rec-date ${cls}">到期 ${r.maturity.slice(2)}</span>`; }
+        if(r.maturity){ const d=daysLeft(r.maturity); const cls=d===0?'today':d<0?'due':d<=30?'soon':''; dateHtml=`<span class="rec-date ${cls}">${d===0?'今天到期':('到期 '+r.maturity.slice(2))}</span>`; }
         else if(r.start){ dateHtml=`<span class="rec-date">${r.start.slice(2)} 存入</span>`; }
       } else if(r.date){ dateHtml=`<span class="rec-date">${r.date.slice(2)}</span>`; }
-      const sub=ledgerId==='savings' ? [r.category,r.platform,r.quantity,(+r.carry>0?'续存·结转¥'+(+r.carry).toLocaleString('zh-CN'):'')].filter(Boolean).join(' · ')||'未填类别' : [r.merchant,r.payMethod].filter(Boolean).join(' · ')||'未填详情';
+      const sub=ledgerId==='savings' ? [r.category,r.platform,r.quantity].filter(Boolean).join(' · ')||'未填类别' : [r.merchant,r.payMethod].filter(Boolean).join(' · ')||'未填详情';
       const note=r.note?`<div class="rec-sub">${esc(r.note)}</div>`:'';
       const title=r.category||(ledgerId==='savings'?'存款':'花销');
       return `<div class="record" data-owner="${r.owner}" data-id="${r.id}"><span class="rec-icon">${CAT_ICON[r.category]||defaultIcon()}</span><span class="rec-main"><span class="rec-title">${esc(title)}<span class="owner-tag ${r.owner}">${r.owner==='personal'?'个人':'家庭'}</span></span><span class="rec-sub">${esc(sub)}</span>${note}</span><span class="rec-right"><span class="rec-amt">${fmt(r.amount)}</span>${dateHtml}</span></div>`;
@@ -661,6 +651,17 @@ function renderLedgerList(){
 }
 function bindLedger(){
   renderLedgerParts();
+  if(ledgerId==='savings'){
+    ['extraGjj','extraYlj'].forEach(id=>{
+      const el=$(id); if(!el) return;
+      el.addEventListener('change',()=>{
+        const v=parseFloat(el.value)||0;
+        const cur=getSavingsExtra();
+        setSavingsExtra({gjj:id==='extraGjj'?v:cur.gjj, ylj:id==='extraYlj'?v:cur.ylj});
+        render();
+      });
+    });
+  }
   if(ledgerId==='savings' && window.MonthlyModule && $('monthlyPanel')) window.MonthlyModule.renderInto($('monthlyPanel'));
   $('searchInput').addEventListener('input',e=>{ lstate.query=e.target.value.trim(); $('clearSearch').classList.toggle('show',!!lstate.query); renderLedgerList(); });
   $('clearSearch').addEventListener('click',()=>{ $('searchInput').value=''; lstate.query=''; $('clearSearch').classList.remove('show'); renderLedgerList(); });
@@ -806,19 +807,6 @@ function openForm(id){
   $('fGoldPrice').oninput=recalcGoldAmount;
   if($('quantity')) $('quantity').oninput=recalcGoldAmount;
   syncGoldMode(r);
-  // 到期续存一键拆分：仅编辑定期/大额存单时显示
-  const canRenew=!!r&&(r.category==='定期存款'||r.category==='大额存单');
-  $('renewBtn').hidden=!canRenew;
-  if(canRenew) $('renewBtn').onclick=()=>{
-    const orig=+r.amount||0;
-    if(!(orig>0)){ toast('原记录金额无效'); return; }
-    $('carry').value=orig;
-    $('carryYear').value=r.start&&/^\d{4}/.test(r.start)?r.start.slice(0,4):'';
-    if(r.maturity) $('start').value=r.maturity;
-    $('fAmount').value=''; $('fAmount').focus();
-    toast('原金额已记为上年本金，请填含利息的新总额与新的到期日');
-  };
-  else $('renewBtn').onclick=null;
   $('deleteBtn').hidden=!r;
   $('formOverlay').hidden=false;
   setTimeout(()=>{ (isGoldMode()&&$('quantity')?$('quantity'):$('fAmount')).focus(); },120);
@@ -839,13 +827,6 @@ $('recordForm').addEventListener('submit',e=>{
     data.goldPrice=p;
     setGoldPrice(p);
   }else{ delete data.goldPrice; }
-  if(view==='savings'){
-    data.carry=parseFloat(data.carry)||0;
-    data.carryYear=data.carryYear?String(parseInt(data.carryYear,10)):'';
-    if(data.carry>0){
-      if(data.carry>=data.amount){ toast('结转本金需小于存入总额'); return; }
-    }else{ delete data.carry; delete data.carryYear; }
-  }
   if(!(data.amount>0)){ toast('请输入有效金额'); return; }
   if(editingId){ const i=ledgerRecords.findIndex(x=>x.id===editingId); ledgerRecords[i]={...ledgerRecords[i],...data}; toast('已更新'); }
   else { ledgerRecords.push({id:uid(),created:Date.now(),...data}); toast('已记录'); }
@@ -921,7 +902,7 @@ function exportAll(){
   const add=(name,rows,widths)=>{ const ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=(widths||[]).map(w=>({wch:w})); XLSX.utils.book_append_sheet(wb,ws,name); };
   // 存款
   const sav=loadDataByKey('savings_workbench_v1'); const sc=LEDGERS.savings;
-  add('存款台账',[sc.cols].concat(sav.map(r=>[r.owner==='personal'?'个人':'家庭',r.category||'',+r.amount||0,r.platform||'',r.quantity||'',r.start||'',r.maturity||'',r.note||'',r.goldPrice||'',(+r.carry>0?+r.carry:''),r.carryYear||''])),sc.widths);
+  add('存款台账',[sc.cols].concat(sav.map(r=>[r.owner==='personal'?'个人':'家庭',r.category||'',+r.amount||0,r.platform||'',r.quantity||'',r.start||'',r.maturity||'',r.note||'',r.goldPrice||''])),sc.widths);
   // 花销
   const exp=loadDataByKey('expense_workbench_v1'); const ec=LEDGERS.expense;
   add('花销台账',[ec.cols].concat(exp.map(r=>[r.owner==='personal'?'个人':'家庭',r.category||'',+r.amount||0,r.merchant||'',r.payMethod||'',r.date||'',r.note||''])),ec.widths);
@@ -953,7 +934,7 @@ $('fileInput').addEventListener('change',e=>{
       const mode=confirm('导入将按工作表覆盖对应台账的数据。\n\n点【确定】继续，点【取消】放弃。');
       if(!mode){ e.target.value=''; return; }
       // 存款
-      const sav=getRows('存款台账').map((r,i)=>({id:uid(),created:Date.now()+i,owner:/家/.test(S(r,0))?'family':'personal',category:S(r,1),amount:parseFloat(S(r,2))||0,platform:S(r,3),quantity:S(r,4),start:normDate(S(r,5)),maturity:normDate(S(r,6)),note:S(r,7),goldPrice:parseFloat(S(r,8))||0,carry:parseFloat(S(r,9))||0,carryYear:S(r,10)?String(parseInt(S(r,10),10))||'':''})).filter(r=>r.amount>0);
+      const sav=getRows('存款台账').map((r,i)=>({id:uid(),created:Date.now()+i,owner:/家/.test(S(r,0))?'family':'personal',category:S(r,1),amount:parseFloat(S(r,2))||0,platform:S(r,3),quantity:S(r,4),start:normDate(S(r,5)),maturity:normDate(S(r,6)),note:S(r,7),goldPrice:parseFloat(S(r,8))||0})).filter(r=>r.amount>0);
       if(wb.Sheets['存款台账']) localStorage.setItem('savings_workbench_v1',JSON.stringify(sav));
       // 花销
       const exp=getRows('花销台账').map((r,i)=>({id:uid(),created:Date.now()+i,owner:/家/.test(S(r,0))?'family':'personal',category:S(r,1),amount:parseFloat(S(r,2))||0,merchant:S(r,3),payMethod:S(r,4),date:normDate(S(r,5)),note:S(r,6)})).filter(r=>r.amount>0);
