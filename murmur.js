@@ -28,6 +28,7 @@ let container=null;
 let ui={screen:'list',tab:'notes',noteId:null,filter:'all',group:'all',query:'',searchOpen:false,todoMode:false};
 let openSwipe=null, swipeJustEnded=false;
 let editingNote=null, pickIcon='', pickColor=COLORS[0], pickGroup='';
+let pendingImg=null; // 待随文字一起发送的图片（选择后先暂存，点发送时才发出）
 
 /* ---------- 工具 ---------- */
 function bid(){ return 'n_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
@@ -159,7 +160,7 @@ function listHTML(){
   }
   return chips+`<div class="mm-notes">${notes.map(n=>{
     const last=n.msgs[n.msgs.length-1];
-    const preview=last?((last.todo?(last.done?'✓ ':'○ '):'')+(last.type==='sys'?'[系统] ':'')+last.text):'暂无内容';
+    const preview=last?((last.todo?(last.done?'✓ ':'○ '):'')+(last.type==='sys'?'[系统] ':'')+(last.text||(last.img?'[图片]':''))):'暂无内容';
     return `<div class="mm-swipe" data-swipe>
       <div class="mm-swipe-actions">
         <button class="mm-sw-act pin ${n.pinned?'on':''}" data-mm-pin="${n.id}" title="置顶/取消置顶">${n.pinned?'取消':'置顶'}</button>
@@ -190,7 +191,7 @@ function bindList(){
   c.querySelectorAll('[data-mm-open]').forEach(b=>b.addEventListener('click',()=>{
     if(swipeJustEnded) return; // 刚结束左滑，吞掉这一次点击
     if(openSwipe){ closeAllSwipe(); return; } // 有卡片处于左滑状态，先收起
-    ui.noteId=b.dataset.mmOpen; ui.screen='chat'; ui.todoMode=false;
+    ui.noteId=b.dataset.mmOpen; ui.screen='chat'; ui.todoMode=false; pendingImg=null;
     const n=curNote(); if(n){ n.unread=0; save(); }
     render();
   }));
@@ -282,6 +283,7 @@ function renderChat(){
         <button class="danger" data-mm-delnote>🗑 删除笔记</button>
       </div>
       <div class="mm-chat-body" id="mmChatBody">${chatHTML(n)}</div>
+      <div class="mm-pending-wrap" id="mmPendingWrap" hidden></div>
       <div class="mm-inputbar">
         <button class="mm-in-circle ${ui.todoMode?'on':''}" data-mm-todomode title="待办模式"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
         <textarea id="mmChatInput" class="mm-in-input" rows="1" placeholder="今天有什么新想法？" maxlength="300" autocomplete="off"></textarea>
@@ -313,6 +315,7 @@ function chatHTML(n){
           <div class="mm-bubble ${m.done?'done':''} ${m.img?'has-img':''}" style="--bubble:${esc(m.color||BUBBLE_GREEN)}" data-mm-msg-edit="${m.id}" title="点击编辑">
             ${m.img?`<img class="mm-msg-img" src="${esc(m.img)}" alt="图片" data-mm-imgview="${m.id}">`:''}
             ${m.text?`<span class="mm-btext">${m.icon?`<span class="mm-bicon">${esc(m.icon)}</span>`:''}${esc(m.text)}</span>`:''}
+            ${m.img?`<span class="mm-img-edit" data-mm-imgedit="${m.id}" title="编辑/删除">✎</span>`:''}
           </div>
         </div>
       </div>`;
@@ -330,7 +333,7 @@ function autoGrow(el){
 }
 function bindChat(){
   const c=container;
-  c.querySelector('[data-mm-back]')?.addEventListener('click',()=>{ ui.screen='list'; renderList(); });
+  c.querySelector('[data-mm-back]')?.addEventListener('click',()=>{ pendingImg=null; ui.screen='list'; renderList(); });
   c.querySelectorAll('[data-mm-menu-btn]').forEach(b=>b.addEventListener('click',()=>{ const m=$('mmChatMenu'); if(m) m.hidden=!m.hidden; }));
   const menu=$('mmChatMenu');
   menu?.addEventListener('click',e=>{ if(e.target===menu) menu.hidden=true; });
@@ -340,15 +343,16 @@ function bindChat(){
   c.querySelector('[data-mm-clearmsg]')?.addEventListener('click',()=>{ const n=curNote(); if(!n)return; if(!confirm('清空这本笔记的全部消息？'))return; n.msgs=[]; n.updated=nowISO(); save(); $('mmChatMenu').hidden=true; renderChat(); toast('消息已清空'); });
   c.querySelector('[data-mm-delnote]')?.addEventListener('click',()=>{ if(!confirm('删除这本笔记及其全部消息？'))return; DATA.notes=DATA.notes.filter(n=>n.id!==ui.noteId); save(); ui.noteId=null; ui.screen='list'; renderList(); toast('笔记已删除'); });
   c.querySelector('[data-mm-todomode]')?.addEventListener('click',()=>{ ui.todoMode=!ui.todoMode; c.querySelector('[data-mm-todomode]').classList.toggle('on',ui.todoMode); toast(ui.todoMode?'待办模式：新消息带勾选圈':'普通模式'); });
-  // 图片上传：点图片图标选择图片，压缩后作为图片消息发送
+  // 图片上传：选择后先暂存，可与文字一起发送，也可直接单独发送
   c.querySelector('[data-mm-image]')?.addEventListener('click',()=>$('mmChatImageFile')?.click());
   $('mmChatImageFile')?.addEventListener('change',e=>{
     const file=e.target.files&&e.target.files[0]; if(!file) return;
     if(!/^image\//.test(file.type)){ toast('请选择图片文件'); e.target.value=''; return; }
     toast('图片处理中…');
-    compressImg(file,1000,.68).then(data=>{ sendImageMsg(data); toast('图片已发送 🖼️'); }).catch(()=>toast('图片处理失败'));
+    compressImg(file,1000,.68).then(data=>{ pendingImg=data; renderPendingImg(); toast('图片已就绪：可加文字一起发送，或直接点发送'); }).catch(()=>toast('图片处理失败'));
     e.target.value='';
   });
+  renderPendingImg();
   bindMsgList();
   const inp=$('mmChatInput');
   if(inp){
@@ -368,16 +372,24 @@ function bindMsgList(){
   const c=container;
   c.querySelectorAll('[data-mm-msg-toggle]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); const n=curNote(); if(!n)return; const m=n.msgs.find(x=>x.id===b.dataset.mmMsgToggle); if(!m)return; m.done=!m.done; n.updated=nowISO(); save(); const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(n); bindMsgList(); toast(m.done?'完成啦 ✓':'已取消完成'); }));
   c.querySelectorAll('[data-mm-msg-edit]').forEach(b=>b.addEventListener('click',()=>openMsgForm(b.dataset.mmMsgEdit)));
+  // 图片气泡上的编辑角标：纯图片消息也能编辑/删除（阻止冒泡，避免与图片查看冲突）
+  c.querySelectorAll('[data-mm-imgedit]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openMsgForm(b.dataset.mmImgedit); }));
   // 点击图片放大查看（阻止冒泡，避免触发编辑）
   c.querySelectorAll('[data-mm-imgview]').forEach(img=>img.addEventListener('click',e=>{ e.stopPropagation(); openImgViewer(img.src); }));
 }
-/* 发送图片消息 */
-function sendImageMsg(data){
-  const n=curNote(); if(!n) return;
-  n.msgs.push({id:mid(),text:'',time:nowISO(),type:'me',todo:ui.todoMode,done:false,icon:'',img:data,color:BUBBLE_GREEN});
-  n.updated=nowISO(); save();
-  const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(n);
-  bindMsgList(); scrollBottom();
+/* 待发送图片预览条：显示暂存图片，可移除；发送时随文字一起发出 */
+function renderPendingImg(){
+  const wrap=$('mmPendingWrap'); if(!wrap) return;
+  if(!pendingImg){ wrap.hidden=true; wrap.innerHTML=''; return; }
+  wrap.hidden=false;
+  wrap.innerHTML=`<div class="mm-pending">
+    <img class="mm-pending-thumb" src="${esc(pendingImg)}" alt="待发送图片">
+    <div class="mm-pending-info"><span>图片已就绪</span><small>输入文字一起发送，或直接点发送</small></div>
+    <button type="button" class="mm-pending-del" data-mm-pending-del title="移除图片">×</button>
+  </div>`;
+  wrap.querySelector('[data-mm-pending-del]')?.addEventListener('click',()=>{
+    pendingImg=null; renderPendingImg();
+  });
 }
 /* 图片放大查看 */
 function openImgViewer(src){
@@ -393,10 +405,13 @@ function openImgViewer(src){
 function sendMsg(){
   const n=curNote(); if(!n) return;
   const inp=$('mmChatInput'); const text=inp?inp.value.trim():'';
-  if(!text){ toast('先写点什么吧'); return; }
-  n.msgs.push({id:mid(),text,time:nowISO(),type:'me',todo:ui.todoMode,done:false,icon:'',color:BUBBLE_GREEN});
+  if(!text && !pendingImg){ toast('先写点什么，或选一张图片'); return; }
+  const msg={id:mid(),text,time:nowISO(),type:'me',todo:ui.todoMode,done:false,icon:'',color:BUBBLE_GREEN};
+  if(pendingImg){ msg.img=pendingImg; pendingImg=null; }
+  n.msgs.push(msg);
   n.updated=nowISO(); save();
   if(inp){ inp.value=''; autoGrow(inp); }
+  renderPendingImg();
   const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(n);
   bindMsgList(); scrollBottom();
 }
@@ -412,7 +427,8 @@ function reviewHTML(){
   const done=notes.reduce((s,n)=>s+n.msgs.filter(m=>m.todo&&m.done).length,0);
   const days=new Set(notes.reduce((a,n)=>a.concat(n.msgs.map(m=>(m.time||'').slice(0,10))),[]).filter(Boolean)).size;
   const gc={}; notes.forEach(n=>{ const g=n.group||'未分组'; gc[g]=(gc[g]||0)+1; });
-  const all=notes.reduce((a,n)=>a.concat(n.msgs.map(m=>({...m,note:n.name}))),[]);
+  // 翻翻旧账只从「有文字」的消息里抽取：纯图片消息在气泡里显示为空，不参与回忆
+  const all=notes.reduce((a,n)=>a.concat(n.msgs.filter(m=>m.text&&m.text.trim()).map(m=>({...m,note:n.name}))),[]);
   const rnd=all.length?all[Math.floor(Math.random()*all.length)]:null;
   return `
     <div class="mm-stats">
@@ -599,6 +615,9 @@ function openMsgForm(id){
       <div class="sheet-handle"></div>
       <div class="sheet-head"><h2>编辑消息</h2><button class="icon-btn close" id="mmgClose">×</button></div>
       <div class="record-form">
+        <div class="field" id="mmgImgField" hidden><label>图片</label>
+          <div class="mmg-img-row"><img id="mmgImgPreview" src="" alt="图片"><button type="button" class="btn ghost" id="mmgImgDel">移除图片</button></div>
+        </div>
         <div class="field"><label>内容</label><textarea id="mmgText" rows="4" maxlength="300"></textarea></div>
         <div class="form-actions">
           <button type="button" class="btn danger" id="mmgDel">删除</button>
@@ -626,9 +645,20 @@ function openMsgForm(id){
       const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(nn);
       bindMsgList(); toast('已删除');
     });
+    $('mmgImgDel').addEventListener('click',()=>{
+      const nn=curNote(); if(!nn) return;
+      const mm=nn.msgs.find(x=>x.id===div._id); if(!mm||!mm.img) return;
+      if(!mm.text.trim() && !confirm('这条消息只有图片，移除图片将删除这条消息，继续？')) return;
+      if(mm.text.trim()){ mm.img=''; nn.updated=nowISO(); save(); div.hidden=true; }
+      else { nn.msgs=nn.msgs.filter(x=>x.id!==div._id); nn.updated=nowISO(); save(); div.hidden=true; }
+      const body=$('mmChatBody'); if(body) body.innerHTML=chatHTML(nn);
+      bindMsgList(); toast('图片已移除');
+    });
   }
   div._id=id;
   $('mmgText').value=m.text;
+  const imgField=$('mmgImgField');
+  if(imgField){ imgField.hidden=!m.img; if(m.img) $('mmgImgPreview').src=m.img; }
   div.hidden=false;
 }
 
