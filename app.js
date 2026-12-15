@@ -33,6 +33,83 @@ function getHomeText(field){
 function setHomeText(field,val){
   const c=getHomeCustom(); c.text=c.text||{}; c.text[field]=val; saveHomeCustom(c);
 }
+
+/* ==================== 总览卡片自由布局：显示/隐藏、大小、排序、标题 ==================== */
+const TILE_DEFS=[
+  {id:'habit',title:'习惯打卡',size:'small'},
+  {id:'wish',title:'心愿清单',size:'small'},
+  {id:'todo',title:'待办事项',size:'small'},
+  {id:'fortune',title:'今日运势',size:'big'},
+  {id:'hero',title:'总存款',size:'big'},
+  {id:'period',title:'经期提醒',size:'big'},
+  {id:'expense',title:'本月花销',size:'normal'},
+  {id:'fitness',title:'本月消耗',size:'normal'},
+  {id:'wishdone',title:'已完成心愿',size:'normal'},
+  {id:'murmur',title:'自言自语',size:'normal'},
+  {id:'countdown',title:'最近的日子',size:'normal'}
+];
+const TILE_MAP={}; TILE_DEFS.forEach(t=>TILE_MAP[t.id]=t);
+const TILE_SIZE_LABEL={small:'小',normal:'中',big:'大'};
+const TILE_SIZES=['small','normal','big'];
+let homeLayoutEdit=false;
+
+function getTileCfg(){
+  const c=getHomeCustom(), t=(c&&c.tiles)||{};
+  const order=Array.isArray(t.order)?t.order.filter(id=>TILE_MAP[id]).slice():[];
+  TILE_DEFS.forEach(d=>{ if(order.indexOf(d.id)<0) order.push(d.id); }); // 兼容新增卡片
+  return {order,hidden:t.hidden||{},sizes:t.sizes||{},titles:t.titles||{}};
+}
+function saveTileCfg(t){ const c=getHomeCustom(); c.tiles=t; saveHomeCustom(c); }
+function tileTitle(id,fallback){ const cfg=getTileCfg(); return cfg.titles[id]||fallback||TILE_MAP[id].title; }
+function tileSize(id){ const cfg=getTileCfg(); return cfg.sizes[id]||TILE_MAP[id].size; }
+function tileTitleAttr(id){ return homeLayoutEdit?`contenteditable="true" spellcheck="false" data-tile-title="${id}"`:''; }
+
+/* 单张卡片的内部 HTML（保持原有样式，仅把标题文字换成可自定义） */
+function tileInner(id,X){
+  const tt=t=>esc(tileTitle(id,t)), ta=tileTitleAttr(id);
+  switch(id){
+    case 'habit': return `<div class="hs-item green" data-go="habit"><b>${X.hb.projects}</b><span ${ta}>${tt()}</span></div>`;
+    case 'wish': return `<div class="hs-item blue" data-go="wish"><b>${X.wish.total}</b><span ${ta}>${tt()}</span></div>`;
+    case 'todo': return `<div class="hs-item yellow" data-go="todo"><b>${X.td.projects}</b><span ${ta}>${tt()}</span></div>`;
+    case 'fortune':{
+      let h=window.FortuneModule?window.FortuneModule.cardHtml():'<div class="fortune-card"></div>';
+      const cur=tileTitle(id);
+      if(homeLayoutEdit||cur!==TILE_MAP.fortune.title) h=h.replace('今日运势',`<span ${ta}>${esc(cur)}</span>`);
+      return h;
+    }
+    case 'hero': return `<div class="overview-hero" data-go="savings">
+      <div class="oh-label"><span ${ta}>${tt()}</span><button class="money-eye" id="moneyEye" title="显示/隐藏金额">${X.eye}</button></div>
+      <div class="oh-amount">${X.M(X.totalSave)}</div>
+      <div class="oh-row"><div class="oh-cell"><div class="k"><i class="oh-dot"></i>个人存款</div><div class="v">${X.M(X.personal)}</div></div><div class="oh-cell"><div class="k"><i class="oh-dot gold"></i>家庭存款</div><div class="v">${X.M(X.family)}</div></div></div>
+    </div>`;
+    case 'period':{
+      if(!X.period) return `<div class="period-alert period-ph"><span class="pa-emoji">🌸</span><span class="pa-main"><b ${ta}>${tt()}</b><span>暂无数据</span></span></div>`;
+      return `<div class="period-alert ${X.period.urgent?'urgent':''}" data-go="fitness"><span class="pa-emoji">🌸</span><span class="pa-main"><b ${ta}>${tt(X.period.title)}</b><span>${X.period.sub}</span></span><span class="pa-day">${X.period.badge}</span></div>`;
+    }
+    case 'expense': return `<div class="ov-card" data-go="expense"><div class="oc-top">${CAT_ICON['买菜']||defaultIcon()} <span ${ta}>${tt()}</span></div><div class="oc-val">${X.M(X.monthExp)}</div><div class="oc-hint">共 ${X.expense.filter(r=>(r.date||'').startsWith(todayStr().slice(0,7))).length} 笔</div></div>`;
+    case 'fitness': return `<div class="ov-card" data-go="fitness"><div class="oc-top">${CAT_ICON['交通']||defaultIcon()} <span ${ta}>${tt()}</span></div><div class="oc-val">${num(X.bs.exKcal||0)}<small> 千卡</small></div><div class="oc-hint">运动 ${X.bs.exDays} 天</div></div>`;
+    case 'wishdone': return `<div class="ov-card" data-go="wish"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg> <span ${ta}>${tt()}</span></div><div class="oc-val">${X.wish.done}<small> / ${X.wish.total} 个</small></div><div class="oc-hint">慢慢实现就好 ✨</div></div>`;
+    case 'murmur': return `<div class="ov-card" data-go="murmur"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5zM8 10h8M8 13h5"/></svg> <span ${ta}>${tt()}</span></div><div class="oc-val">${X.mm.total}<small> 本笔记</small></div><div class="oc-hint">${X.mm.msgs||0} 条碎碎念 · 说给自己听 💬</div></div>`;
+    case 'countdown': return `<div class="ov-card cd-ov-card ${X.cdNear?X.cdNear.cls:''}" data-go="countdown"><div class="oc-top">${NAV.find(n=>n.id==='countdown').icon} <span ${ta}>${tt()}</span></div><div class="oc-val">${X.cdNear?esc(X.cdNear.name):'暂无'}<small>${X.cdNear?esc(X.cdNear.text):''}</small></div><div class="oc-hint">${X.cdNear?'点击查看全部倒计时 📅':'去添加一个重要日子 ✨'}</div></div>`;
+  }
+  return '';
+}
+/* 带编辑工具栏的一张卡片 */
+function dashItem(id,X){
+  const cfg=getTileCfg(), hidden=!!cfg.hidden[id], size=tileSize(id);
+  const cls=['dash-item','size-'+size];
+  if(homeLayoutEdit) cls.push('editing');
+  if(hidden) cls.push('is-hidden');
+  const tool=homeLayoutEdit?`<div class="di-tool">
+    <span class="di-handle" data-drag title="按住拖动排序">⠿</span>
+    <span class="di-name">${esc(TILE_MAP[id].title)}</span>
+    <button type="button" data-act="size" data-id="${id}" title="切换大小">${TILE_SIZE_LABEL[size]}</button>
+    <button type="button" data-act="hide" data-id="${id}" title="${hidden?'显示':'隐藏'}">${hidden?'显示':'隐藏'}</button>
+  </div>`:'';
+  const body=(hidden&&homeLayoutEdit)?`<div class="di-hidden-note">已隐藏 · 点上方「显示」恢复</div>`:tileInner(id,X);
+  return `<div class="${cls.join(' ')}" data-id="${id}">${tool}<div class="di-body">${body}</div></div>`;
+}
+
 // 把自定义背景应用到页面与卡片
 function applyCustomStyles(){
   const c=getHomeCustom();
@@ -383,45 +460,63 @@ function viewHome(){
 
     <div class="quote-bar" id="quoteBar"><span class="qb-emoji">🍊</span><span class="qb-text" id="quoteText">${QUOTES[quoteIdx]}</span><button class="qb-btn" id="quoteNext">换一句</button></div>
 
-    <div class="home-stats">
-      <div class="hs-item green" data-go="habit"><b>${hb.projects}</b><span>习惯打卡</span></div>
-      <div class="hs-item blue" data-go="wish"><b>${wish.total}</b><span>心愿清单</span></div>
-      <div class="hs-item yellow" data-go="todo"><b>${td.projects}</b><span>待办事项</span></div>
+    <div class="layout-toolbar">
+      <span class="lt-label">🧩 小格子</span>
+      ${homeLayoutEdit
+        ? `<button class="lt-done" id="layoutDone">✓ 完成</button><button class="lt-reset" id="layoutReset">恢复默认</button>`
+        : `<button class="lt-edit" id="layoutEdit">⚙ 编辑布局</button>`}
     </div>
+    ${homeLayoutEdit?`<div class="lt-tip">拖动 ⠿ 排序 · 点「大/中/小」改尺寸 · 点「显示/隐藏」控制展示 · 直接点标题改文字</div>`:''}
 
-    ${window.FortuneModule?window.FortuneModule.cardHtml():''}
-
-    <div class="overview-hero" data-go="savings">
-      <div class="oh-label">总存款 <button class="money-eye" id="moneyEye" title="显示/隐藏金额">${eye}</button></div>
-      <div class="oh-amount">${M(totalSave)}</div>
-      <div class="oh-row">
-        <div class="oh-cell"><div class="k"><i class="oh-dot"></i>个人存款</div><div class="v">${M(personal)}</div></div>
-        <div class="oh-cell"><div class="k"><i class="oh-dot gold"></i>家庭存款</div><div class="v">${M(family)}</div></div>
-      </div>
-    </div>
-
-    ${period ? `<div class="period-alert ${period.urgent?'urgent':''}" data-go="fitness">
-      <span class="pa-emoji">🌸</span>
-      <span class="pa-main"><b>${period.title}</b><span>${period.sub}</span></span>
-      <span class="pa-day">${period.badge}</span>
-    </div>`:''}
-
-    <div class="ov-grid">
-      <div class="ov-card" data-go="expense"><div class="oc-top">${CAT_ICON['买菜']||defaultIcon()} 本月花销</div><div class="oc-val">${M(monthExp)}</div><div class="oc-hint">共 ${expense.filter(r=>(r.date||'').startsWith(todayStr().slice(0,7))).length} 笔</div></div>
-      <div class="ov-card" data-go="fitness"><div class="oc-top">${CAT_ICON['交通']||defaultIcon()} 本月消耗</div><div class="oc-val">${num(bs.exKcal||0)}<small> 千卡</small></div><div class="oc-hint">运动 ${bs.exDays} 天</div></div>
-      <div class="ov-card" data-go="wish"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg> 已完成心愿</div><div class="oc-val">${wish.done}<small> / ${wish.total} 个</small></div><div class="oc-hint">慢慢实现就好 ✨</div></div>
-      <div class="ov-card" data-go="murmur"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5zM8 10h8M8 13h5"/></svg> 自言自语</div><div class="oc-val">${mm.total}<small> 本笔记</small></div><div class="oc-hint">${mm.msgs||0} 条碎碎念 · 说给自己听 💬</div></div>
-      <div class="ov-card cd-ov-card ${cdNear?cdNear.cls:''}" data-go="countdown"><div class="oc-top">${NAV.find(n=>n.id==='countdown').icon} 最近的日子</div><div class="oc-val">${cdNear?esc(cdNear.name):'暂无'}<small>${cdNear?esc(cdNear.text):''}</small></div><div class="oc-hint">${cdNear?'点击查看全部倒计时 📅':'去添加一个重要日子 ✨'}</div></div>
+    <div class="home-tiles" id="homeTiles">
+      ${(() => {
+        const cfg=getTileCfg();
+        const X={hb,wish,td,mm,bs,period,eye,M,totalSave,personal,family,monthExp,expense,cdNear};
+        return cfg.order.filter(id=>TILE_MAP[id] && (!cfg.hidden[id]||homeLayoutEdit)).map(id=>dashItem(id,X)).join('');
+      })()}
     </div>
   `;
 }
 function bindHome(){
-  document.querySelectorAll('[data-go]').forEach(el=>el.addEventListener('click',()=>go(el.dataset.go)));
+  document.querySelectorAll('[data-go]').forEach(el=>el.addEventListener('click',()=>{ if(homeLayoutEdit) return; go(el.dataset.go); }));
   $('moneyEye')?.addEventListener('click',e=>{
     e.stopPropagation();
     const v=moneyVisible()?'0':'1'; localStorage.setItem(MONEY_VISIBLE_KEY,v); render();
   });
   $('quoteNext')?.addEventListener('click',()=>{ quoteIdx=(quoteIdx+1)%QUOTES.length; $('quoteText').textContent=QUOTES[quoteIdx]; });
+
+  // ===== 小格子布局编辑 =====
+  $('layoutEdit')?.addEventListener('click',()=>{ homeLayoutEdit=true; render(); });
+  $('layoutDone')?.addEventListener('click',()=>{ homeLayoutEdit=false; render(); toast('布局已保存'); });
+  $('layoutReset')?.addEventListener('click',()=>{
+    if(!confirm('恢复小格子的默认顺序、大小和显示状态？（标题文字也会还原）')) return;
+    const c=getHomeCustom(); if(c.tiles) delete c.tiles; saveHomeCustom(c); render(); toast('已恢复默认');
+  });
+  // 工具栏按钮：切换大小 / 显示隐藏；卡片标题：行内编辑
+  document.querySelectorAll('#homeTiles [data-act]').forEach(b=>b.addEventListener('click',e=>{
+    e.stopPropagation();
+    const id=b.dataset.id, cfg=getTileCfg();
+    if(b.dataset.act==='size'){
+      const cur=tileSize(id), i=TILE_SIZES.indexOf(cur);
+      cfg.sizes[id]=TILE_SIZES[(i+1)%TILE_SIZES.length];
+    }else if(b.dataset.act==='hide'){
+      if(cfg.hidden[id]) delete cfg.hidden[id]; else cfg.hidden[id]=true;
+    }
+    saveTileCfg(cfg); render();
+  }));
+  document.querySelectorAll('#homeTiles [data-tile-title]').forEach(el=>{
+    const id=el.dataset.tileTitle;
+    el.addEventListener('click',e=>e.stopPropagation());
+    el.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); el.blur(); } });
+    el.addEventListener('blur',()=>{
+      const v=el.textContent.replace(/\s+/g,' ').trim();
+      const cfg=getTileCfg();
+      if(v && v!==TILE_MAP[id].title) cfg.titles[id]=v;
+      else delete cfg.titles[id];
+      saveTileCfg(cfg);
+    });
+  });
+  bindTileDrag();
 
   // 行内文字编辑：失焦 / 回车保存，点空白处不换行
   document.querySelectorAll('#stageContent .edit-line').forEach(el=>{
@@ -457,6 +552,40 @@ function bindHome(){
 
   // 应用已保存的背景
   applyCustomStyles();
+}
+/* 小格子拖拽排序：按住 ⠿ 手柄，跨卡片移动时交换位置，松手保存 */
+function bindTileDrag(){
+  if(!homeLayoutEdit) return;
+  const wrap=$('homeTiles'); if(!wrap) return;
+  let dragging=null;
+  wrap.querySelectorAll('[data-drag]').forEach(handle=>{
+    handle.addEventListener('touchstart',e=>{ e.preventDefault(); startDrag(handle,e.touches[0]); },{passive:false});
+    handle.addEventListener('mousedown',e=>{ e.preventDefault(); startDrag(handle,e); });
+  });
+  function startDrag(handle,pt){
+    dragging=handle.closest('.dash-item'); if(!dragging) return;
+    dragging.classList.add('dragging');
+    const move=ev=>{
+      const p=ev.touches?ev.touches[0]:ev;
+      const target=document.elementFromPoint(p.clientX,p.clientY);
+      const over=target&&target.closest('.dash-item');
+      if(over&&over!==dragging&&over.parentNode===wrap){
+        const r=over.getBoundingClientRect();
+        const before=(p.clientY<r.top+r.height/2);
+        wrap.insertBefore(dragging, before?over:over.nextSibling);
+      }
+    };
+    const up=()=>{
+      dragging.classList.remove('dragging'); dragging=null;
+      window.removeEventListener('touchmove',move); window.removeEventListener('touchend',up);
+      window.removeEventListener('mousemove',move); window.removeEventListener('mouseup',up);
+      const order=Array.from(wrap.querySelectorAll('.dash-item')).map(el=>el.dataset.id);
+      const cfg=getTileCfg(); cfg.order=order; saveTileCfg(cfg);
+      toast('顺序已保存');
+    };
+    window.addEventListener('touchmove',move,{passive:false}); window.addEventListener('touchend',up);
+    window.addEventListener('mousemove',move); window.addEventListener('mouseup',up);
+  }
 }
 
 /* ==================== 总览外观设置 ==================== */
