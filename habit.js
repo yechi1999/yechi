@@ -382,6 +382,14 @@ function importFromRows(wb){
   save(); if(container) render(); return true;
 }
 function getSummary(){ return {total:DATA.habits.reduce((s,h)=>s+(h.checks||[]).length,0),projects:DATA.habits.length}; }
+/* 给总览用：今日待打卡的习惯清单（精简字段） */
+function getTodayPending(){
+  const t=todayStr();
+  return todayPending().map(h=>({
+    id:h.id, name:String(h.name||''), emoji:String(h.emoji||'🌱'),
+    color:String(h.color||COLORS[0]), cnt:checkedCount(h,t), times:Math.max(1,h.times||1)
+  }));
+}
 function clearAll(){ if(!confirm('确定清空全部习惯和打卡记录？建议先导出备份。')) return; DATA={habits:[],categories:[]}; save(); if(container) render(); toast('已清空'); }
-window.HabitModule={renderInto,exportRows,importFromRows,getSummary,clearAll};
+window.HabitModule={renderInto,exportRows,importFromRows,getSummary,getTodayPending,clearAll};
 })();
