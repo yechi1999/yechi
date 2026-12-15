@@ -80,10 +80,39 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .ov-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:16px}
 .ov-card{background:var(--surface);border-radius:15px;padding:14px;box-shadow:var(--shadow);min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
 .ov-card .oc-top{display:flex;align-items:center;gap:7px;color:var(--ink-2);font-size:12.5px;font-weight:600}
-.ov-card .oc-top svg{width:17px;height:17px;color:var(--brand)}
+.ov-card .oc-top svg,.di-tool svg{width:17px;height:17px;color:var(--brand)}
 .ov-card .oc-val{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
 .ov-card .oc-val small{font-size:11px;font-weight:500;color:var(--ink-3)}
 .ov-card .oc-hint{font-size:11px;color:var(--ink-3)}
+
+/* ===== 总览小格子：可自定义顺序/大小/显示/标题 ===== */
+.layout-toolbar{display:flex;align-items:center;gap:8px;margin:4px 2px 10px}
+.lt-label{font-size:12.5px;font-weight:700;color:var(--ink-2);flex:1}
+.layout-toolbar button{border:2px solid var(--ink);border-radius:20px;padding:6px 13px;font-size:12px;font-weight:700;background:var(--surface);color:var(--ink);box-shadow:var(--px-shadow-sm);cursor:pointer}
+.layout-toolbar .lt-edit{background:var(--brand);color:#fff}
+.layout-toolbar .lt-done{background:#2f7d4f;color:#fff}
+.layout-toolbar .lt-reset{background:var(--surface-2)}
+.lt-tip{margin:0 2px 11px;font-size:11.5px;color:var(--ink-3);line-height:1.5}
+.home-tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:11px;margin-bottom:16px;align-items:stretch}
+.dash-item{min-width:0;position:relative}
+.dash-item.size-small{grid-column:span 2}
+.dash-item.size-normal{grid-column:span 3}
+.dash-item.size-big{grid-column:span 6}
+.dash-item .di-body{height:100%}
+.dash-item .di-body>.overview-hero,.dash-item .di-body>.fortune-card,.dash-item .di-body>.period-alert{margin-bottom:0;height:100%}
+.dash-item .di-body>.home-stats,.dash-item .di-body>.ov-grid{margin-bottom:0;height:100%}
+.dash-item .di-body>.ov-card,.dash-item .di-body>.hs-item,.dash-item .di-body>.fortune-card{height:100%}
+/* 编辑态 */
+.dash-item.editing{padding:5px;border:2px dashed var(--brand);border-radius:17px;background:rgba(255,255,255,.35)}
+.dash-item.dragging{opacity:.45}
+.di-tool{display:flex;align-items:center;gap:5px;margin-bottom:5px;padding:2px 4px;background:rgba(0,0,0,.03);border-radius:9px}
+.di-handle{flex-shrink:0;width:26px;text-align:center;font-size:17px;line-height:1;color:var(--ink-2);cursor:grab;touch-action:none;user-select:none}
+.di-name{flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.di-tool button{flex-shrink:0;border:1.5px solid var(--ink);border-radius:14px;padding:3px 8px;font-size:11px;font-weight:700;background:var(--surface);color:var(--ink);cursor:pointer}
+.di-tool [data-act="size"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.di-hidden-note{display:flex;align-items:center;justify-content:center;min-height:70px;border:1.5px dashed var(--line);border-radius:12px;color:var(--ink-3);font-size:12px;text-align:center;padding:10px}
+.dash-item.editing [contenteditable="true"]{outline:1.5px dashed var(--brand);outline-offset:2px;border-radius:4px;cursor:text}
+.dash-item.is-hidden:not(.editing){display:none}
 .todo-preview{background:var(--surface);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
 .tp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .tp-title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:7px}
