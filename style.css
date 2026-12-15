@@ -113,6 +113,25 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .di-hidden-note{display:flex;align-items:center;justify-content:center;min-height:70px;border:1.5px dashed var(--line);border-radius:12px;color:var(--ink-3);font-size:12px;text-align:center;padding:10px}
 .dash-item.editing [contenteditable="true"]{outline:1.5px dashed var(--brand);outline-offset:2px;border-radius:4px;cursor:text}
 .dash-item.is-hidden:not(.editing){display:none}
+/* 今日待打卡格（总览）：小格只显数字，中大格展示清单 */
+.ov-habit-tile{gap:4px;overflow:hidden}
+.ov-habit-tile .oht-head{display:flex;flex-direction:column;align-items:center;gap:3px}
+.ov-habit-tile .oht-head b{font-size:24px;line-height:1;color:#2f7d4f}
+.ov-habit-tile .oht-date,.ov-habit-tile .oht-list,.ov-habit-tile .oht-foot{display:none}
+.dash-item.size-normal .ov-habit-tile,.dash-item.size-big .ov-habit-tile{padding:12px 14px;text-align:left;justify-content:flex-start;gap:8px}
+.dash-item.size-normal .ov-habit-tile .oht-head,.dash-item.size-big .ov-habit-tile .oht-head{flex-direction:row;align-items:baseline;gap:8px}
+.dash-item.size-normal .ov-habit-tile .oht-head b{font-size:30px}
+.dash-item.size-big .ov-habit-tile .oht-head b{font-size:38px}
+.dash-item.size-normal .ov-habit-tile .oht-date,.dash-item.size-big .ov-habit-tile .oht-date{display:block;font-size:11.5px;color:var(--ink-3);font-weight:600}
+.dash-item.size-normal .ov-habit-tile .oht-list{display:flex;flex-wrap:wrap;gap:7px;width:100%}
+.dash-item.size-big .ov-habit-tile .oht-list{display:flex;flex-direction:column;gap:9px;width:100%}
+.dash-item.size-normal .ov-habit-tile .oht-foot,.dash-item.size-big .ov-habit-tile .oht-foot{display:block;font-size:11.5px;color:#2f7d4f;font-weight:600}
+.oht-item{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.65);border-radius:10px;padding:7px 9px;min-width:0}
+.dash-item.size-normal .oht-item{flex:1 1 45%}
+.oht-emoji{flex-shrink:0;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.oht-name{flex:1;min-width:0;font-size:12.5px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oht-prog{flex-shrink:0;font-size:11px;font-weight:700;color:#2f7d4f;background:#dff0df;border-radius:10px;padding:2px 7px}
+.oht-done{font-size:12.5px;font-weight:700;color:#2f7d4f;width:100%;text-align:center;padding:6px 0}
 .todo-preview{background:var(--surface);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
 .tp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .tp-title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:7px}
@@ -1206,6 +1225,18 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 .cd-ov-card.future .oc-val small{color:#2f7d64}
 .cd-ov-card.past .oc-val small{color:#d9663a}
 .cd-ov-card.today .oc-val small{color:#c0524a}
+/* 倒计时大数字：仅在「大格子」显示，随格子一起放大 */
+.cd-big-day{display:none;align-items:baseline;gap:10px;line-height:1}
+.cd-big-day b{font-size:64px;font-weight:800;letter-spacing:-2px;color:var(--ink)}
+.cd-big-day span{font-size:19px;font-weight:800;color:var(--ink-2)}
+.cd-big-day.future b{color:#2f7d64}.cd-big-day.today b{color:#c0524a}.cd-big-day.past b{color:#d9663a}
+.dash-item.size-big .cd-big-day{display:flex}
+.dash-item.size-big .cd-ov-card{justify-content:space-evenly;padding:20px 22px}
+.dash-item.size-big .cd-ov-card .oc-top{font-size:15px}
+.dash-item.size-big .cd-ov-card .oc-val{font-size:23px;white-space:normal;line-height:1.3}
+.dash-item.size-big .cd-ov-card .oc-val small{font-size:14px;margin-left:8px}
+.dash-item.size-big .cd-ov-card .oc-hint{font-size:13px}
+.dash-item.size-normal .cd-ov-card .oc-val{font-size:19px}
 
 /* ============ 自言自语（mm-） ============ */
 .mm-head .view-title{letter-spacing:-1px}
