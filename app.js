@@ -36,7 +36,7 @@ function setHomeText(field,val){
 
 /* ==================== 总览卡片自由布局：显示/隐藏、大小、排序、标题 ==================== */
 const TILE_DEFS=[
-  {id:'habit',title:'习惯打卡',size:'small'},
+  {id:'habit',title:'今日待打卡',size:'small'},
   {id:'wish',title:'心愿清单',size:'small'},
   {id:'todo',title:'待办事项',size:'small'},
   {id:'fortune',title:'今日运势',size:'big'},
@@ -68,7 +68,18 @@ function tileTitleAttr(id){ return homeLayoutEdit?`contenteditable="true" spellc
 function tileInner(id,X){
   const tt=t=>esc(tileTitle(id,t)), ta=tileTitleAttr(id);
   switch(id){
-    case 'habit': return `<div class="hs-item green" data-go="habit"><b>${X.hb.projects}</b><span ${ta}>${tt()}</span></div>`;
+    case 'habit':{
+      const p=X.habPending||[], n=p.length, t=todayStr();
+      const d=new Date(t+'T00:00:00');
+      const md=(d.getMonth()+1)+'/'+d.getDate();
+      const list=p.map(h=>`<div class="oht-item"><span class="oht-emoji" style="background:${esc(h.color)}22">${esc(h.emoji)}</span><span class="oht-name">${esc(h.name)}</span><span class="oht-prog">${h.cnt}/${h.times}</span></div>`).join('');
+      return `<div class="hs-item green ov-habit-tile ${n?'':'all-done'}" data-go="habit">
+        <div class="oht-head"><b>${n||'✓'}</b><span ${ta}>${tt()}</span></div>
+        <div class="oht-date">${md}</div>
+        <div class="oht-list">${n?list:'<div class="oht-done">🎉 今天已全部完成，真棒！</div>'}</div>
+        <div class="oht-foot">${n?'还有 '+n+' 项待打卡 · 点击进入习惯':'点击进入习惯打卡 →'}</div>
+      </div>`;
+    }
     case 'wish': return `<div class="hs-item blue" data-go="wish"><b>${X.wish.total}</b><span ${ta}>${tt()}</span></div>`;
     case 'todo': return `<div class="hs-item yellow" data-go="todo"><b>${X.td.projects}</b><span ${ta}>${tt()}</span></div>`;
     case 'fortune':{
@@ -90,7 +101,16 @@ function tileInner(id,X){
     case 'fitness': return `<div class="ov-card" data-go="fitness"><div class="oc-top">${CAT_ICON['交通']||defaultIcon()} <span ${ta}>${tt()}</span></div><div class="oc-val">${num(X.bs.exKcal||0)}<small> 千卡</small></div><div class="oc-hint">运动 ${X.bs.exDays} 天</div></div>`;
     case 'wishdone': return `<div class="ov-card" data-go="wish"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg> <span ${ta}>${tt()}</span></div><div class="oc-val">${X.wish.done}<small> / ${X.wish.total} 个</small></div><div class="oc-hint">慢慢实现就好 ✨</div></div>`;
     case 'murmur': return `<div class="ov-card" data-go="murmur"><div class="oc-top"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5zM8 10h8M8 13h5"/></svg> <span ${ta}>${tt()}</span></div><div class="oc-val">${X.mm.total}<small> 本笔记</small></div><div class="oc-hint">${X.mm.msgs||0} 条碎碎念 · 说给自己听 💬</div></div>`;
-    case 'countdown': return `<div class="ov-card cd-ov-card ${X.cdNear?X.cdNear.cls:''}" data-go="countdown"><div class="oc-top">${NAV.find(n=>n.id==='countdown').icon} <span ${ta}>${tt()}</span></div><div class="oc-val">${X.cdNear?esc(X.cdNear.name):'暂无'}<small>${X.cdNear?esc(X.cdNear.text):''}</small></div><div class="oc-hint">${X.cdNear?'点击查看全部倒计时 📅':'去添加一个重要日子 ✨'}</div></div>`;
+    case 'countdown':{
+      const c=X.cdNear;
+      const big=c?`<div class="cd-big-day ${c.cls}"><b>${esc(String(c.num))}</b><span>${c.cls==='today'?'就是今天':'天'}</span></div>`:'';
+      return `<div class="ov-card cd-ov-card ${c?c.cls:''}" data-go="countdown">
+        <div class="oc-top">${NAV.find(n=>n.id==='countdown').icon} <span ${ta}>${tt()}</span></div>
+        ${big}
+        <div class="oc-val">${c?esc(c.name):'暂无'}<small>${c?esc(c.text):''}</small></div>
+        <div class="oc-hint">${c?'点击查看全部倒计时 📅':'去添加一个重要日子 ✨'}</div>
+      </div>`;
+    }
   }
   return '';
 }
@@ -427,6 +447,7 @@ function viewHome(){
   const bs = window.BodyModule ? window.BodyModule.getSummary() : {latestWeight:'—',exDays:0,measure:null};
   const period = window.BodyModule ? window.BodyModule.getPeriodSummary() : null;
   const hb = window.HabitModule ? window.HabitModule.getSummary() : {total:0,projects:0};
+  const habPending = window.HabitModule ? window.HabitModule.getTodayPending() : [];
   const td = window.TodoModule ? window.TodoModule.getSummary() : {total:0,projects:0};
   const wish = window.WishModule ? window.WishModule.getSummary() : {total:0,done:0};
   const mm = window.MurmurModule ? window.MurmurModule.getSummary() : {total:0};
@@ -471,7 +492,7 @@ function viewHome(){
     <div class="home-tiles" id="homeTiles">
       ${(() => {
         const cfg=getTileCfg();
-        const X={hb,wish,td,mm,bs,period,eye,M,totalSave,personal,family,monthExp,expense,cdNear};
+        const X={hb,habPending,wish,td,mm,bs,period,eye,M,totalSave,personal,family,monthExp,expense,cdNear};
         return cfg.order.filter(id=>TILE_MAP[id] && (!cfg.hidden[id]||homeLayoutEdit)).map(id=>dashItem(id,X)).join('');
       })()}
     </div>
