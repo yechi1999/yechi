@@ -496,6 +496,8 @@ function viewHome(){
         return cfg.order.filter(id=>TILE_MAP[id] && (!cfg.hidden[id]||homeLayoutEdit)).map(id=>dashItem(id,X)).join('');
       })()}
     </div>
+
+    <div id="weeklyReport"></div>
   `;
 }
 function bindHome(){
@@ -570,6 +572,9 @@ function bindHome(){
   // 背景上传入口
   $('cardBgBtn')?.addEventListener('click',e=>{ e.stopPropagation(); openLook('card'); });
   $('pageBgBtn')?.addEventListener('click',()=>openLook('page'));
+
+  // 每周生活报告（放在总览最下方）
+  if(window.ReportModule && $('weeklyReport')) window.ReportModule.renderInto($('weeklyReport'));
 
   // 应用已保存的背景
   applyCustomStyles();
