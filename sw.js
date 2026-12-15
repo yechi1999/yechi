@@ -1,7 +1,7 @@
-const CACHE = 'savings-workbench-v49';
+const CACHE = 'savings-workbench-v48';
 const ASSETS = [
   './','./index.html','./style.css','./app.js','./xlsx.full.min.js','./manifest.json',
-  './body.js','./fortune.js','./habit.js','./todo.js','./wish.js','./murmur.js','./coach.js','./monthly.js','./report.js',
+  './body.js','./fortune.js','./habit.js','./todo.js','./wish.js','./murmur.js','./coach.js','./monthly.js',
   './lunar.js','./countdown.js','./tesseract.min.js','./icon-192.png','./icon-512.png'
 ];
 
