@@ -1451,3 +1451,24 @@ body{background:var(--bg);background-image:radial-gradient(#ecdfc4 1px,transpare
 .mm-bg-item.sel{outline:3px solid var(--brand);outline-offset:1px}
 .mm-bg-swatch{width:100%;height:34px;border:1px solid var(--line);border-radius:6px;display:block}
 
+
+/* ============ 花销语音识别（speech-） ============ */
+.speech-bar{margin:2px 0 4px;padding:13px;border:2px dashed var(--brand);border-radius:14px;background:linear-gradient(135deg,#f2f8f4,#fbfdf9)}
+.speech-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.speech-btn{flex-shrink:0;display:inline-flex;align-items:center;gap:7px;border:2px solid var(--brand);border-radius:11px;background:var(--brand);color:#fff;font-size:13px;font-weight:800;padding:9px 13px;cursor:pointer;box-shadow:3px 3px 0 rgba(30,37,33,.15);white-space:nowrap}
+.speech-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.speech-btn:active{transform:translate(3px,3px);box-shadow:none}
+.speech-btn.listening{background:var(--danger);border-color:var(--danger);animation:speechPulse 1s ease-in-out infinite}
+@keyframes speechPulse{0%,100%{box-shadow:0 0 0 0 rgba(192,82,74,.45)}50%{box-shadow:0 0 0 8px rgba(192,82,74,0)}}
+.speech-hint{font-size:11px;color:var(--ink-2);line-height:1.4}
+.speech-inputrow{display:flex;gap:7px}
+.speech-inputrow input{flex:1;min-width:0;border:1.5px solid var(--line)!important;border-radius:10px!important;padding:9px 11px!important;font-size:13.5px!important;background:var(--surface)!important}
+.speech-inputrow input:focus{border-color:var(--brand)!important}
+.speech-parse{flex-shrink:0;border:1.5px solid var(--brand);border-radius:10px;background:var(--surface);color:var(--brand);font-size:12.5px;font-weight:800;padding:0 12px;cursor:pointer}
+.speech-parse:active{background:var(--brand-soft)}
+.speech-status{margin-top:9px;padding:9px 11px;border-radius:9px;font-size:12px;line-height:1.5;display:flex;flex-direction:column;gap:2px}
+.speech-status b{font-weight:800}
+.speech-status span{color:var(--ink-2);font-size:11.5px}
+.speech-status.ok{background:#e4f3e9;color:#2f7d4f;border:1px solid #bfe0cb}
+.speech-status.warn{background:#fdf0e6;color:#b25f38;border:1px solid #f0d2b8}
+.speech-status.listen{background:#e7f0fb;color:#3f7097;border:1px solid #c7dcf0}
