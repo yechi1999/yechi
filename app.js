@@ -226,6 +226,7 @@ const NAV = [
   {id:'plan', name:'清单', icon:'<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10M17 15l1 2 3-3"/></svg>'},
   {id:'murmur', name:'自言自语', icon:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5zM8 10h8M8 13h5"/></svg>'},
   {id:'countdown', name:'倒计时', icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>'},
+  {id:'reading', name:'读书', icon:'<svg viewBox="0 0 24 24"><path d="M4 4h7a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4zM20 4h-3a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h3z"/></svg>'},
   {id:'savings', name:'存款', icon:'<svg viewBox="0 0 24 24"><path d="M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM3 7l2-3h14l2 3M9 13h6"/></svg>'},
   {id:'expense', name:'花销', icon:'<svg viewBox="0 0 24 24"><path d="M12 3v18M8 7h7a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h7"/></svg>'},
   {id:'fitness', name:'身材', icon:'<svg viewBox="0 0 24 24"><path d="M6 9v6M18 9v6M3 11v2M21 11v2M6 12h12"/></svg>'}
@@ -391,6 +392,10 @@ function render(){
   else if(view==='countdown'){
     stage.innerHTML='<div id="countdownPanel"></div>';
     if(window.CountdownModule) window.CountdownModule.renderInto($('countdownPanel'));
+  }
+  else if(view==='reading'){
+    stage.innerHTML='<div id="readingPanel"></div>';
+    if(window.ReadingModule) window.ReadingModule.renderInto($('readingPanel'));
   }
   else if(view==='savings'||view==='expense'){ stage.innerHTML = viewLedger(); bindLedger(); }
   else if(view==='fitness'){
@@ -1207,6 +1212,7 @@ $('setClearCur').addEventListener('click',()=>{
     else if(window.TodoModule) window.TodoModule.clearAll();
   }
   else if(view==='countdown' && window.CountdownModule){ window.CountdownModule.clearAll(); }
+  else if(view==='reading' && window.ReadingModule){ window.ReadingModule.clearAll(); }
   else if(view==='murmur' && window.MurmurModule){ window.MurmurModule.clearAll(); }
   else toast('总览页无需清空');
 });
@@ -1231,6 +1237,8 @@ function exportAll(){
   if(window.WishModule) window.WishModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
   // 倒计时
   if(window.CountdownModule) window.CountdownModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
+  // 读书台
+  if(window.ReadingModule) window.ReadingModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
   // 自言自语
   if(window.MurmurModule) window.MurmurModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
   XLSX.writeFile(wb,'我的工作台_'+todayStr()+'.xlsx');
@@ -1272,6 +1280,8 @@ $('fileInput').addEventListener('change',e=>{
       if(window.WishModule) window.WishModule.importFromRows(wb);
       // 倒计时
       if(window.CountdownModule) window.CountdownModule.importFromRows(wb);
+      // 读书台
+      if(window.ReadingModule) window.ReadingModule.importFromRows(wb);
       // 自言自语
       if(window.MurmurModule) window.MurmurModule.importFromRows(wb);
       ledgerRecords=loadLedger();
