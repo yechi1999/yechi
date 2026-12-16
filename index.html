@@ -45,6 +45,21 @@
     </div>
     <form id="recordForm" class="record-form">
       <input type="hidden" id="fId">
+      <!-- 语音识别自动填充（仅花销台账显示） -->
+      <div class="speech-bar" id="speechBar" hidden>
+        <div class="speech-top">
+          <button type="button" class="speech-btn" id="speechBtn">
+            <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>
+            <span id="speechBtnText">说话自动记账</span>
+          </button>
+          <div class="speech-hint">试着说：中午吃饭花了三十五块</div>
+        </div>
+        <div class="speech-inputrow">
+          <input type="text" id="speechText" placeholder="也可打字：买菜花了56元">
+          <button type="button" class="speech-parse" id="speechParse">解析填入</button>
+        </div>
+        <div class="speech-status" id="speechStatus" hidden></div>
+      </div>
       <div class="field">
         <label>归属 <span class="req">*</span></label>
         <div class="segmented" id="fOwnerSeg">
@@ -236,6 +251,7 @@
 <script src="./murmur.js"></script>
 <script src="./countdown.js"></script>
 <script src="./monthly.js"></script>
+<script src="./speech.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>
