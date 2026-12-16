@@ -430,8 +430,168 @@ document.addEventListener('wbwheelchange',e=>{
 });
 
 /* ==================== 总览 ==================== */
-const QUOTES=['自律给我自由。','温柔坚持，复利成长。','每天进步一点点，就很好。','把每一天都过成想要的样子。','慢慢来，比较快。','你比昨天更靠近一点啦。','小小的坚持，会长成大大的树。','今天的努力，是明天的底气。'];
-let quoteIdx=0;
+/* ---- 每周励志语句：本地大库 + 按自然周确定性轮换（纯本地，无后端） ---- */
+const QUOTE_BANK=[
+  // 🌱 成长
+  {e:'🌱',t:'自律给我自由。'},
+  {e:'🌱',t:'温柔坚持，复利成长。'},
+  {e:'🌱',t:'每天进步一点点，就很好。'},
+  {e:'🌱',t:'把每一天都过成想要的样子。'},
+  {e:'🌱',t:'慢慢来，比较快。'},
+  {e:'🌱',t:'你比昨天更靠近一点啦。'},
+  {e:'🌱',t:'小小的坚持，会长成大大的树。'},
+  {e:'🌱',t:'今天的努力，是明天的底气。'},
+  {e:'🌱',t:'成长不是突然变强，是慢慢不再害怕。'},
+  {e:'🌱',t:'不必急着开花，先安心扎根。'},
+  {e:'🌱',t:'你和理想之间，只差一个「开始」。'},
+  {e:'🌱',t:'每一次认真对待自己，都在悄悄生长。'},
+  {e:'🌱',t:'别人的节奏是参考，不是标准。'},
+  {e:'🌱',t:'把时间花在让自己变好的事上，永远不亏。'},
+  {e:'🌱',t:'今天的你，不必完美，只要比昨天多走一步。'},
+  // 🔥 坚持
+  {e:'🔥',t:'再难也别放弃，你比想象中更有韧性。'},
+  {e:'🔥',t:'坚持不是永不疲惫，而是累了还愿意再试一次。'},
+  {e:'🔥',t:'看似不起眼的日复一日，终会让你看见意义。'},
+  {e:'🔥',t:'熬过无人问津的日子，才有掌声响起的那天。'},
+  {e:'🔥',t:'别小看微小的努力，时间会替你累加。'},
+  {e:'🔥',t:'你已经坚持了那么久，再撑一下就好。'},
+  {e:'🔥',t:'真正的厉害，是把简单的事重复做到极致。'},
+  {e:'🔥',t:'三分钟热度也有意义，至少你迈出了第一步。'},
+  {e:'🔥',t:'路虽远，行则将至；事虽难，做则必成。'},
+  {e:'🔥',t:'最慢的步伐不是跬步，而是徘徊。'},
+  {e:'🔥',t:'别怕慢，就怕停。'},
+  {e:'🔥',t:'每一个不曾起舞的日子，都是对生命的辜负。'},
+  {e:'🔥',t:'你流的每一滴汗，都在为未来铺路。'},
+  {e:'🔥',t:'再平凡的坚持，也会长出想要的样子。'},
+  // 🧘 心态
+  {e:'🧘',t:'心静下来，事情就顺了。'},
+  {e:'🧘',t:'允许一切发生，然后顺其自然。'},
+  {e:'🧘',t:'不比较，不焦虑，专注自己的节奏。'},
+  {e:'🧘',t:'得之淡然，失之坦然。'},
+  {e:'🧘',t:'把心放平，把事做实。'},
+  {e:'🧘',t:'烦恼大多来自想得太多、做得太少。'},
+  {e:'🧘',t:'慢下来，才能听见内心的声音。'},
+  {e:'🧘',t:'你无法控制风浪，但可以调整风帆。'},
+  {e:'🧘',t:'今天的事今天放下，别带到梦里。'},
+  {e:'🧘',t:'少一点内耗，多一点笃定。'},
+  {e:'🧘',t:'接纳自己的不完美，也是一种圆满。'},
+  {e:'🧘',t:'低沉的日子也会过去，你只管好好走。'},
+  {e:'🧘',t:'情绪来了先深呼吸，天塌不下来。'},
+  {e:'🧘',t:'把注意力放在能改变的事情上。'},
+  // ⚡ 行动
+  {e:'⚡',t:'想，都是问题；做，才是答案。'},
+  {e:'⚡',t:'别等准备好，先出发，路上再调整。'},
+  {e:'⚡',t:'先完成，再完美。'},
+  {e:'⚡',t:'五分钟也好，先动起来再说。'},
+  {e:'⚡',t:'拖延的答案，永远是「现在就做」。'},
+  {e:'⚡',t:'行动是治愈焦虑的良药。'},
+  {e:'⚡',t:'路是走出来的，不是想出来的。'},
+  {e:'⚡',t:'今天做一点，胜过明天想一堆。'},
+  {e:'⚡',t:'别把今天该做的事，交给明天的自己。'},
+  {e:'⚡',t:'哪怕只前进一寸，也比原地强。'},
+  {e:'⚡',t:'机会总是留给先动手的人。'},
+  {e:'⚡',t:'别纠结完美时机，此刻就是最好的时机。'},
+  {e:'⚡',t:'做一件小事，打败一整天的空想。'},
+  {e:'⚡',t:'计划再好，不如现在做一点。'},
+  // 🩹 自愈
+  {e:'🩹',t:'累了就歇会儿，天不会塌。'},
+  {e:'🩹',t:'你已经很棒了，别再苛责自己。'},
+  {e:'🩹',t:'难过的时候，先照顾好身体。'},
+  {e:'🩹',t:'允许自己有低落的日子，那也是生活。'},
+  {e:'🩹',t:'哭一场也没关系，然后继续往前走。'},
+  {e:'🩹',t:'你不是不够好，只是太累了。'},
+  {e:'🩹',t:'和自己和解，是一辈子的功课。'},
+  {e:'🩹',t:'别用别人的标准，惩罚自己的节奏。'},
+  {e:'🩹',t:'今天做不到，就明天再来。'},
+  {e:'🩹',t:'照顾好自己，是一切的开始。'},
+  {e:'🩹',t:'你值得被温柔对待，尤其是被你自己。'},
+  {e:'🩹',t:'给自己一点时间，愈合需要过程。'},
+  {e:'🩹',t:'慢一点没关系，你在好好生活就已经很好。'},
+  {e:'🩹',t:'过去的就让它过去，前方还有新的风景。'},
+  // 📚 学习
+  {e:'📚',t:'读书，是最低成本的成长。'},
+  {e:'📚',t:'今天多学一点，未来多一分底气。'},
+  {e:'📚',t:'不懂就问，是最快的进步。'},
+  {e:'📚',t:'知识会在某个时刻，悄悄帮到你。'},
+  {e:'📚',t:'每天一页，一年就是一片海。'},
+  {e:'📚',t:'学习不是为了赢过谁，是为了更自由。'},
+  {e:'📚',t:'把不会的变成会的，就是超能力。'},
+  {e:'📚',t:'别怕起步晚，怕的是一直不开始。'},
+  {e:'📚',t:'好奇心，是最好的老师。'},
+  {e:'📚',t:'沉淀下来的知识，谁也拿不走。'},
+  {e:'📚',t:'你读过的书，终会变成你的气质。'},
+  {e:'📚',t:'一次只学一样，学扎实比学得多重要。'},
+  // ☀️ 生活
+  {e:'☀️',t:'好好吃饭，好好睡觉，好好生活。'},
+  {e:'☀️',t:'生活不在别处，就在当下这一刻。'},
+  {e:'☀️',t:'平凡的日子，也值得认真过。'},
+  {e:'☀️',t:'发现身边的小确幸，是一种能力。'},
+  {e:'☀️',t:'阳光好的时候，出去走走。'},
+  {e:'☀️',t:'认真生活的人，运气都不会太差。'},
+  {e:'☀️',t:'一杯热茶，一本好书，就是好时光。'},
+  {e:'☀️',t:'别总赶路，也看看路边的风景。'},
+  {e:'☀️',t:'把今天过好，就是最好的计划。'},
+  {e:'☀️',t:'简单一点，快乐反而多一点。'},
+  {e:'☀️',t:'生活的答案，藏在一日三餐里。'},
+  {e:'☀️',t:'记录生活，就是收藏幸福。'},
+  // 🤍 温柔
+  {e:'🤍',t:'温柔，是一种力量。'},
+  {e:'🤍',t:'对世界温柔，也别忘了对自己温柔。'},
+  {e:'🤍',t:'你的善良，要带点锋芒。'},
+  {e:'🤍',t:'好好说话，是最深的修养。'},
+  {e:'🤍',t:'记得感谢那个一直在努力的自己。'},
+  {e:'🤍',t:'愿你被这个世界温柔以待。'},
+  {e:'🤍',t:'你暖，身边的人也会跟着暖。'},
+  {e:'🤍',t:'用温柔的方式，过有力量的生活。'},
+  {e:'🤍',t:'别急着评判，先试着理解。'},
+  {e:'🤍',t:'心怀善意，但不讨好。'},
+  {e:'🤍',t:'把掌声也送给默默坚持的自己。'},
+  {e:'🤍',t:'温柔地坚持，坚定地前行。'}
+];
+
+// 稳定哈希：把周种子转成确定性伪随机数生成器
+function _seedRand(seed){
+  let s=seed>>>0;
+  return function(){ s=(s*1664525+1013904223)>>>0; return s/4294967296; };
+}
+// 自然周编号（ISO 周）：周一为一周之始，跨年稳定
+function _isoWeek(d){
+  const date=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  const day=date.getUTCDay()||7;
+  date.setUTCDate(date.getUTCDate()+4-day);
+  const yearStart=new Date(Date.UTC(date.getUTCFullYear(),0,1));
+  return {year:date.getUTCFullYear(),week:Math.ceil((((date-yearStart)/86400000)+1)/7)};
+}
+// 本周精选：以「年*100+周」为种子，对大库洗牌后取前 N 句
+function _weeklyQuotes(d,size){
+  const {year,week}=_isoWeek(d);
+  const seed=year*100+week;
+  const rng=_seedRand(seed);
+  const pool=QUOTE_BANK.slice();
+  for(let i=pool.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
+  return pool.slice(0,size||7);
+}
+const QUOTE_STATE_KEY='quote_week_state_v1';
+function getQuoteState(){
+  const {year,week}=_isoWeek(new Date());
+  let st=null;
+  try{ st=JSON.parse(localStorage.getItem(QUOTE_STATE_KEY)); }catch(e){}
+  if(!st||st.year!==year||st.week!==week){ st={year,week,idx:0}; try{localStorage.setItem(QUOTE_STATE_KEY,JSON.stringify(st));}catch(e){} }
+  return st;
+}
+function currentQuote(){
+  const st=getQuoteState();
+  const list=_weeklyQuotes(new Date());
+  return {item:list[st.idx%list.length], idx:st.idx, total:list.length};
+}
+function nextQuote(){
+  const st=getQuoteState();
+  const list=_weeklyQuotes(new Date());
+  st.idx=(st.idx+1)%list.length;
+  try{ localStorage.setItem(QUOTE_STATE_KEY,JSON.stringify(st)); }catch(e){}
+  return currentQuote();
+}
+window.QuoteEngine={ currentQuote, nextQuote, weeklyQuotes:_weeklyQuotes, bankSize:QUOTE_BANK.length, isoWeek:_isoWeek };
 function viewHome(){
   const now=new Date();
   const greeting = now.getHours()<11?'早上好':now.getHours()<14?'中午好':now.getHours()<18?'下午好':'晚上好';
@@ -479,7 +639,9 @@ function viewHome(){
       <button class="hb-bgbtn" id="cardBgBtn" title="更换卡片背景图"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6"/></svg></button>
     </div>
 
-    <div class="quote-bar" id="quoteBar"><span class="qb-emoji">🍊</span><span class="qb-text" id="quoteText">${QUOTES[quoteIdx]}</span><button class="qb-btn" id="quoteNext">换一句</button></div>
+    ${(()=>{ const q=currentQuote(); const wk=_isoWeek(new Date());
+      return `<div class="quote-bar" id="quoteBar"><span class="qb-emoji" id="quoteEmoji">${q.item.e}</span><span class="qb-text" id="quoteText">${esc(q.item.t)}</span><span class="qb-issue">本周 · 第${wk.week}期</span><button class="qb-btn" id="quoteNext">换一句</button></div>`;
+    })()}
 
     <div class="layout-toolbar">
       <span class="lt-label">🧩 小格子</span>
@@ -504,7 +666,7 @@ function bindHome(){
     e.stopPropagation();
     const v=moneyVisible()?'0':'1'; localStorage.setItem(MONEY_VISIBLE_KEY,v); render();
   });
-  $('quoteNext')?.addEventListener('click',()=>{ quoteIdx=(quoteIdx+1)%QUOTES.length; $('quoteText').textContent=QUOTES[quoteIdx]; });
+  $('quoteNext')?.addEventListener('click',()=>{ const q=nextQuote(); if($('quoteEmoji')) $('quoteEmoji').textContent=q.item.e; if($('quoteText')) $('quoteText').textContent=q.item.t; });
 
   // ===== 小格子布局编辑 =====
   $('layoutEdit')?.addEventListener('click',()=>{ homeLayoutEdit=true; render(); });
