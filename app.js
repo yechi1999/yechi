@@ -958,6 +958,8 @@ function openForm(id){
   if($('quantity')) $('quantity').oninput=recalcGoldAmount;
   syncGoldMode(r);
   $('deleteBtn').hidden=!r;
+  // 语音识别自动填充：仅花销台账显示，并重置上次识别状态
+  if(window.SpeechModule) window.SpeechModule.prepare(ledgerId==='expense');
   $('formOverlay').hidden=false;
   setTimeout(()=>{ (isGoldMode()&&$('quantity')?$('quantity'):$('fAmount')).focus(); },120);
 }
