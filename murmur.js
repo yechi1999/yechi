@@ -442,6 +442,7 @@ function reviewHTML(){
     <div class="mm-section-title">🎲 翻翻旧账</div>
     <div class="mm-memory">${rnd?`<div class="mm-mem-note">来自《${esc(rnd.note)}》</div><div class="mm-mem-bubble" style="--bubble:${esc(rnd.color||BUBBLE_GREEN)}">${rnd.icon?esc(rnd.icon)+' ':''}${esc(rnd.text)}</div><div class="mm-mem-meta">${esc((rnd.time||'').slice(0,16).replace('T',' '))}</div>`:'<div class="mm-empty">多写几句，回忆才精彩</div>'}</div>
     <button class="mm-shuffle" data-mm-shuffle>🔀 换一条</button>
+    ${window.MoodAnalysis?window.MoodAnalysis.renderHTML(DATA.notes):''}
   `;
 }
 
