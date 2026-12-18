@@ -730,27 +730,76 @@ function compressImg(file,maxEdge,quality){
 }
 
 /* ==================== 对外接口 ==================== */
+/* 图片以 base64 dataURL 存储，可能远超 Excel 单单元格 32767 字符上限，
+   故导出时切成小片存入独立工作表，导入时按「笔记+目标ID」还原拼接。 */
+const IMG_CHUNK=30000; // 每片字符数，留足余量避免被表格软件截断
+const IMG_SPLIT='\u0000'; // 拼接 key 的内部分隔符
 function exportRows(){
-  const head=['笔记','图标','颜色','描述','分组','收藏','消息内容','时间','类型','待办','已完成','消息图标'];
-  const rows=[];
+  const head=['笔记','图标','颜色','描述','分组','收藏','消息内容','时间','类型','待办','已完成','消息图标','消息ID','图片','置顶'];
+  const imgHead=['笔记','目标ID','片段序号','图片数据'];
+  const rows=[], imgRows=[];
+  // 每片前面加 ~ 前缀，避免 base64 片段恰好以 =/+/-/@ 开头被表格当公式
+  const pushImg=(name,target,data)=>{
+    if(!data) return;
+    const s=String(data);
+    for(let i=0,p=1;i<s.length;i+=IMG_CHUNK,p++){
+      imgRows.push([name,target,p,'~'+s.slice(i,i+IMG_CHUNK)]);
+    }
+  };
   DATA.notes.forEach(n=>{
-    if(!n.msgs.length) rows.push([n.name,n.icon,n.color,n.desc,n.group,n.fav?'是':'','','','','','','']);
-    n.msgs.forEach(m=>rows.push([n.name,n.icon,n.color,n.desc,n.group,n.fav?'是':'',m.text||(m.img?'[图片]':''),(m.time||'').replace('T',' '),m.type==='sys'?'系统':'我',m.todo?'是':'否',m.done?'是':'否',m.icon||'']));
+    if(!n.msgs.length) rows.push([n.name,n.icon,n.color,n.desc,n.group,n.fav?'是':'','','','','','','','','',n.pinned?'是':'']);
+    n.msgs.forEach(m=>{
+      rows.push([n.name,n.icon,n.color,n.desc,n.group,n.fav?'是':'',
+        m.text||(m.img?'[图片]':''),(m.time||'').replace('T',' '),
+        m.type==='sys'?'系统':'我',m.todo?'是':'否',m.done?'是':'否',m.icon||'',
+        m.id||'', m.img?'1':'', n.pinned?'是':'']);
+      if(m.img) pushImg(n.name,m.id||'',m.img);
+    });
+    // 笔记聊天背景图（仅自定义上传的 data:image 需要备份）
+    if(n.bg && n.bg.indexOf('data:image')===0) pushImg(n.name,'__bg__',n.bg);
   });
-  return [['自言自语',head,rows,[16,8,12,20,12,8,36,20,8,8,8,8]]];
+  return [
+    ['自言自语',head,rows,[16,8,12,20,12,8,36,20,8,8,8,8,14,6,6]],
+    ['自言自语图片',imgHead,imgRows,[16,16,10,60]]
+  ];
 }
 function importFromRows(wb){
   if(!wb.Sheets['自言自语']) return false;
-  const rows=XLSX.utils.sheet_to_json(wb.Sheets['自言自语'],{header:1,defval:''}).slice(1).filter(r=>r.some(x=>x!==''));
+  const getRows=name=>wb.Sheets[name]?XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:''}).slice(1).filter(r=>r.some(x=>x!=='')):[];
+  const rows=getRows('自言自语'), imgRows=getRows('自言自语图片');
   const S=(r,i)=>String(r==null||r[i]==null?'':r[i]).trim();
   const map={};
   DATA.notes.forEach(n=>map[n.name]=n);
+  const addedMsgs={}; // '笔记名|消息ID' -> 本次导入新增的消息对象，用于精确回填图片
   rows.forEach(r=>{
     const name=S(r,0); if(!name) return;
     let n=map[name];
-    if(!n){ n={id:bid(),name,desc:S(r,3),group:S(r,4),icon:S(r,1)||'📝',color:S(r,2)||COLORS[0],bg:'',fav:/是/.test(S(r,5)),unread:0,created:nowISO(),updated:nowISO(),msgs:[]}; DATA.notes.push(n); map[name]=n; }
+    if(!n){ n={id:bid(),name,desc:S(r,3),group:S(r,4),icon:S(r,1)||'📝',color:S(r,2)||COLORS[0],bg:'',fav:/是/.test(S(r,5)),unread:0,pinned:/是/.test(S(r,14)),created:nowISO(),updated:nowISO(),msgs:[]}; DATA.notes.push(n); map[name]=n; }
     const text=S(r,6); if(!text) return;
-    n.msgs.push({id:mid(),text,time:S(r,7).replace(' ','T')||nowISO(),type:/系统/.test(S(r,8))?'sys':'me',todo:/是/.test(S(r,9)),done:/是/.test(S(r,10)),icon:S(r,11),color:BUBBLE_GREEN});
+    const id=S(r,12)||mid();
+    const m={id,text,time:S(r,7).replace(' ','T')||nowISO(),type:/系统/.test(S(r,8))?'sys':'me',todo:/是/.test(S(r,9)),done:/是/.test(S(r,10)),icon:S(r,11),color:BUBBLE_GREEN};
+    n.msgs.push(m);
+    addedMsgs[name+'|'+id]=m;
+  });
+  // 还原分片图片：按 笔记\0目标ID 聚合并按片段序号排序拼接
+  const imgMap={};
+  imgRows.forEach(r=>{
+    const name=S(r,0), target=S(r,1), idx=parseInt(S(r,2),10)||0;
+    let chunk=String(r[3]==null?'':r[3]);
+    if(!name||!target||!chunk) return;
+    if(chunk.charAt(0)==='~') chunk=chunk.slice(1); // 去掉防公式前缀
+    const k=name+IMG_SPLIT+target;
+    (imgMap[k]=imgMap[k]||[]).push({idx,chunk});
+  });
+  Object.keys(imgMap).forEach(k=>{
+    const parts=imgMap[k].sort((a,b)=>a.idx-b.idx).map(x=>x.chunk).join('');
+    if(!parts) return;
+    const sep=k.indexOf(IMG_SPLIT), name=k.slice(0,sep), target=k.slice(sep+1);
+    if(target==='__bg__'){
+      const n=map[name]; if(n) n.bg=parts;
+    }else{
+      const m=addedMsgs[name+'|'+target]; if(m) m.img=parts;
+    }
   });
   save(); if(container) render(); return true;
 }
