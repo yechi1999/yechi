@@ -31,7 +31,7 @@ function load(){
   return s;
 }
 function save(d){ localStorage.setItem(KEY,JSON.stringify(d||DATA)); }
-function normalize(d){ d.habits=(d.habits||[]).map(h=>Object.assign({color:COLORS[0],desc:'',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,times:1,reminder:'',start:curMonth()+'-01',checks:[]},h)); d.categories=d.categories||[]; return d; }
+function normalize(d){ d.habits=(d.habits||[]).map(h=>Object.assign({color:COLORS[0],desc:'',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,everyNWeeks:2,times:1,reminder:'',start:curMonth()+'-01',checks:[]},h)); d.categories=d.categories||[]; return d; }
 function seed(){ return {habits:[],categories:[]}; }
 function dateAdd(s,n){ const d=new Date(s+'T00:00:00'); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function daysInMonth(ym){ const [y,m]=ym.split('-').map(Number); return new Date(y,m,0).getDate(); }
@@ -39,6 +39,13 @@ function shiftMonth(ym,n){ const [y,m]=ym.split('-').map(Number); const d=new Da
 function monthLabel(ym){ const [y,m]=ym.split('-').map(Number); return y+'年'+m+'月'; }
 function checked(h,d){ return (h.checks||[]).indexOf(d)>=0; }
 function checkedCount(h,d){ return (h.checks||[]).filter(x=>x===d).length; }
+/* 某日期所在周的周一（ISO 周起点），用于「每 N 周」判断 */
+function weekMonday(d){
+  const dt=new Date(d+'T00:00:00');
+  const wd=(dt.getDay()+6)%7; // 周一=0 … 周日=6
+  dt.setDate(dt.getDate()-wd);
+  return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+}
 
 /* 判断某天是否是该习惯「应打卡日」（沿用频率规则）
    开始日期之前不安排打卡——格子与统计都从开始日期第一天起算 */
@@ -46,6 +53,15 @@ function activeOn(h,d){
   if(h.start && d<h.start) return false;
   const day=new Date(d+'T00:00:00').getDay();
   if(h.freq==='weekly'){ return (h.weekdays||[]).indexOf(day)>=0; }
+  if(h.freq==='everyNWeeks'){
+    // 每 N 周：指定星期几，且所在周相对开始周的周序号能被 N 整除
+    if((h.weekdays||[]).indexOf(day)<0) return false;
+    const n=Math.max(1,h.everyNWeeks||2);
+    const base=weekMonday(h.start||d), cur=weekMonday(d);
+    const diffDays=Math.round((new Date(cur+'T00:00:00')-new Date(base+'T00:00:00'))/86400000);
+    const weekIdx=Math.round(diffDays/7);
+    return weekIdx>=0 && weekIdx%n===0;
+  }
   if(h.freq==='interval'){
     const diff=Math.round((new Date(d+'T00:00:00')-new Date((h.start||d)+'T00:00:00'))/86400000);
     return diff>=0 && diff%Math.max(1,h.interval||1)===0;
@@ -67,25 +83,30 @@ function monthChecks(h,ym){
   dates.forEach(d=>uniq[d]=1);
   return {days:Object.keys(uniq).sort(), count:dates.length};
 }
-/* 从开始日期到指定月份月末的累计统计（口径一致：同一区间）
-   应打卡天数：按频率/周期计算；实际打卡天数：实际打卡的去重天数 */
-function rangeStats(h,ym){
-  const start=h.start||ym+'-01';
-  const end=ym+'-'+String(daysInMonth(ym)).padStart(2,'0');
-  // 打卡区间起点取习惯开始日期所在月（含）；若查看月份早于开始月，则无应打卡
-  let should=0;
-  // 从开始日期逐日推到本月末，按周期累计应打卡日
-  if(start<=end){
-    let d=start, guard=0;
-    while(d<=end && guard++<40000){
-      if(activeOn(h,d)) should++;
-      d=dateAdd(d,1);
-    }
+/* 某月完成率：实际去重打卡 / 应打卡（按月结算，不跨月累计） */
+function monthRate(h,ym){
+  const should=monthDates(h,ym).length;
+  const actual=monthChecks(h,ym).days.length;
+  const rate=should>0?actual/should:0;
+  return {should,actual,rate,pct:Math.round(rate*100)};
+}
+/* 习惯在某月是否显示：默认按月结束，仅当「前一个月」完成率<80% 时延续到本月。
+   规则逐月链式判断：从开始月起，每月若达标(>=80%)则在此月结束、其后不再显示；
+   未达标则带到下月继续。开始月之前不显示。 */
+function visibleInMonth(h,ym){
+  const startYM=(h.start||'').slice(0,7);
+  if(!startYM || ym<startYM) return false;
+  if(ym===startYM) return true; // 开始月必显示
+  // 从开始月逐月推进到 ym-1：某月达标则习惯结束，其后月份都不显示
+  let m=startYM, guard=0;
+  while(m<ym && guard++<240){
+    const should=monthDates(h,m).length;
+    const actual=monthChecks(h,m).days.length;
+    // 应打卡为 0 的月份视为「未结算」，直接延续（不算达标也不算未达标）
+    if(should>0 && actual/should>=0.8) return false;
+    m=shiftMonth(m,1);
   }
-  const uniq={};
-  (h.checks||[]).forEach(d=>{ if(d>=start && d<=end) uniq[d]=1; });
-  const actual=Object.keys(uniq).length;
-  return {should,actual};
+  return true;
 }
 /* 某月内的连续打卡天数（依据应打卡日往前数） */
 function streakInMonth(h,ym){
@@ -101,7 +122,7 @@ function totalDays(h){ const set={}; (h.checks||[]).forEach(d=>set[d]=1); return
 /* 今日待打卡：列出「今天应打卡且次数未达标」的习惯，打完即自动消失 */
 function todayPending(){
   const t=todayStr();
-  return DATA.habits.filter(h=>activeOn(h,t) && checkedCount(h,t)<Math.max(1,h.times||1));
+  return DATA.habits.filter(h=>visibleInMonth(h,curMonth()) && activeOn(h,t) && checkedCount(h,t)<Math.max(1,h.times||1));
 }
 function todayBoxHtml(){
   const t=todayStr(), d=new Date(t+'T00:00:00');
@@ -115,7 +136,7 @@ function todayBoxHtml(){
   }else{
     body='<div class="htb-list">'+pending.map(h=>{
       const times=Math.max(1,h.times||1), cnt=checkedCount(h,t);
-      const freqTxt={daily:'每天',weekly:'每周',interval:'间隔 '+Math.max(1,h.interval||1)+' 天'}[h.freq]||'每天';
+      const freqTxt={daily:'每天',weekly:'每周',everyNWeeks:'每 '+Math.max(1,h.everyNWeeks||2)+' 周',interval:'间隔 '+Math.max(1,h.interval||1)+' 天'}[h.freq]||'每天';
       return `<div class="htb-item">
         <span class="htb-emoji" style="background:${esc(h.color||COLORS[0])}22">${esc(h.emoji||'🌱')}</span>
         <div class="htb-info"><b>${esc(h.name)}</b><small>${freqTxt} · 今日 ${cnt}/${times} 次</small></div>
@@ -129,6 +150,23 @@ function todayBoxHtml(){
   </div>`;
 }
 
+/* 顶部汇总：每个习惯一行「本月完成进度条」，用本月应打卡/实际打卡算百分比 */
+function summaryProgressHtml(hs,ym){
+  if(!hs.length) return '';
+  const rows=hs.map(h=>{
+    const r=monthRate(h,ym);
+    const pct=r.pct;
+    return `<div class="hsp-row">
+      <div class="hsp-line">
+        <span class="hsp-name">${esc(h.emoji||'🌱')} ${esc(h.name)}</span>
+        <span class="hsp-pct ${pct>=80?'good':''}">${pct}%</span>
+      </div>
+      <div class="hsp-track"><div class="hsp-fill ${pct>=80?'good':''}" style="width:${pct}%;background:${pct>=80?'#4a9d72':(h.color||COLORS[0])}"></div></div>
+      <div class="hsp-sub">实际 ${r.actual} 天 / 应打卡 ${r.should} 天${pct>=80?' · 已达标':''}</div>
+    </div>`;
+  }).join('');
+  return `<div class="hab-summary-progress"><div class="hsp-title">📊 本月完成进度 <span>${monthLabel(ym)}</span></div>${rows}</div>`;
+}
 function renderInto(c){ container=c; render(); }
 function render(){
   if(!container) return;
@@ -136,9 +174,9 @@ function render(){
   const hs=DATA.habits;
   const cats=DATA.categories||[];
   const cur=render.cat||'__all__';
-  const shown=cur==='__all__'?hs:hs.filter(h=>h.category===cur);
-  // 分月统计：本月打卡次数
-  const monthCheckCount=hs.reduce((s,h)=>s+monthChecks(h,ym).count,0);
+  // 按月结算：只显示本月仍在进行的习惯（完成率<80%延续、达标则结束）
+  const visible=hs.filter(h=>visibleInMonth(h,ym));
+  const shown=cur==='__all__'?visible:visible.filter(h=>h.category===cur);
   container.innerHTML=`
     <div class="view-head"><div class="greeting">每天一点点，习惯成自然</div><div class="view-title">✅ 习惯打卡</div><div class="view-sub">坚持的天数，都会留下来</div></div>
     ${todayBoxHtml()}
@@ -148,10 +186,7 @@ function render(){
       <input type="hidden" id="hbMonthPick_val" value="${ym}">
       <button class="hmn-arrow" data-hab-mnext aria-label="下个月"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
     </div>
-    <div class="hab-hero">
-      <div class="hab-hero-l"><span class="hab-hero-big">${monthCheckCount}</span><span class="hab-hero-unit">次打卡</span></div>
-      <div class="hab-hero-r"><div class="hab-hero-r1"><b>${hs.length}</b> 个习惯</div><div class="hab-hero-r2">${monthLabel(ym)} · 每一天都算数 ✨</div></div>
-    </div>
+    ${summaryProgressHtml(shown,ym)}
     <div class="hab-top">
       <div class="hab-cats">
         ${['__all__',...cats].map(cat=>`<button class="hab-cat ${cur===cat?'active':''}" data-hab-cat="${esc(cat)}">${cat==='__all__'?'全部':esc(cat)}</button>`).join('')}
@@ -180,7 +215,7 @@ function gridHtml(h,ym){
 function habitHtml(h,ym){
   const should=monthDates(h,ym);
   const shouldCount=should.length, doneCount=should.filter(d=>checked(h,d)).length;
-  const rs=rangeStats(h,ym);
+  const rs=monthRate(h,ym);
   const todayInMonth=todayStr().startsWith(ym);
   const cntToday=todayInMonth?checkedCount(h,todayStr()):0;
   const times=Math.max(1,h.times||1);
@@ -190,8 +225,8 @@ function habitHtml(h,ym){
   else if(!active) btn='<button class="hab-today rest" disabled>今日无需打卡</button>';
   else if(cntToday>=times) btn=`<button class="hab-today done" data-hab-undo="${h.id}">✓ 今日已完成（${cntToday}/${times}）· 撤销</button>`;
   else btn=`<button class="hab-today" data-hab-check="${h.id}">打卡 ✓（${cntToday}/${times}）</button>`;
-  const freqTxt={daily:'每天',weekly:'每周',interval:'间隔 '+Math.max(1,h.interval||1)+' 天'}[h.freq]||'每天';
-  const weekTxt=h.freq==='weekly'?' · '+(h.weekdays||[]).map(w=>WEEK[w]).join(''):'';
+  const freqTxt={daily:'每天',weekly:'每周',everyNWeeks:'每 '+Math.max(1,h.everyNWeeks||2)+' 周',interval:'间隔 '+Math.max(1,h.interval||1)+' 天'}[h.freq]||'每天';
+  const weekTxt=(h.freq==='weekly'||h.freq==='everyNWeeks')?' · '+(h.weekdays||[]).map(w=>WEEK[w]).join(''):'';
   return `
     <div class="hab-card">
       <div class="hab-card-head">
@@ -204,7 +239,6 @@ function habitHtml(h,ym){
       <div class="hab-meta">实际打卡 <b>${rs.actual}</b> 天 / 应打卡 <b>${rs.should}</b> 天 · ${freqTxt}${weekTxt}</div>
       <div class="hab-sub">${h.reminder?'🔔 提醒 '+esc(h.reminder):'🔔 未设提醒'}${h.category?' · 📁 '+esc(h.category):''}</div>
       ${gridHtml(h,ym)}
-      <div class="hab-progress">本月格子 ${shouldCount} 天 · 已打 ${doneCount} 天</div>
       <div class="hab-card-foot">${btn}</div>
     </div>`;
 }
@@ -275,9 +309,11 @@ function ensureOverlay(){
         <div class="field"><label>打卡频率</label><div class="segmented" id="hbFFreq">
           <button type="button" class="seg active" data-v="daily">每天</button>
           <button type="button" class="seg" data-v="weekly">每周</button>
+          <button type="button" class="seg" data-v="everyNWeeks">每N周</button>
           <button type="button" class="seg" data-v="interval">间隔天数</button>
         </div><input type="hidden" id="hbFFreqVal" value="daily"></div>
         <div class="field" id="hbFWeekWrap" hidden><label>选择打卡日期</label><div class="hab-week-pick" id="hbFWeek">${WEEK.map((w,i)=>`<button type="button" class="hab-week-opt active" data-w="${i}">${w}</button>`).join('')}</div></div>
+        <div class="field" id="hbFEveryNWeeksWrap" hidden><label>间隔周数 <span class="unit">如填 2 表示每两周打卡一次</span></label><input type="number" id="hbFEveryNWeeks" min="1" value="2" inputmode="numeric"></div>
         <div class="field" id="hbFIntervalWrap" hidden><label>间隔天数</label><input type="number" id="hbFInterval" min="1" value="2" inputmode="numeric"></div>
         <div class="field"><label>每天打卡次数</label><input type="number" id="hbFTimes" min="1" value="1" inputmode="numeric"></div>
         <div class="field"><label>提醒时间 <span class="unit">选填，仅作记录显示</span></label><input type="time" id="hbFReminder"></div>
@@ -306,7 +342,8 @@ function ensureOverlay(){
 }
 function syncFreq(){
   const f=$('hbFFreqVal').value;
-  $('hbFWeekWrap').hidden=f!=='weekly';
+  $('hbFWeekWrap').hidden=!(f==='weekly'||f==='everyNWeeks');
+  $('hbFEveryNWeeksWrap').hidden=f!=='everyNWeeks';
   $('hbFIntervalWrap').hidden=f!=='interval';
 }
 let editing=null;
@@ -327,6 +364,7 @@ function openForm(id){
   $('hbFFreq').querySelectorAll('.seg').forEach(b=>b.classList.toggle('active',b.dataset.v===freq));
   const wd=h?(h.weekdays||[1,2,3,4,5,6,0]):[1,2,3,4,5,6,0];
   $('hbFWeek').querySelectorAll('.hab-week-opt').forEach(b=>b.classList.toggle('active',wd.indexOf(+b.dataset.w)>=0));
+  $('hbFEveryNWeeks').value=h?(h.everyNWeeks||2):2;
   $('hbFInterval').value=h?(h.interval||2):2;
   $('hbFTimes').value=h?(h.times||1):1;
   $('hbFReminder').value=h?(h.reminder||''):'';
@@ -346,7 +384,9 @@ function saveForm(){
     name, emoji:$('hbFEmoji').value.trim()||'🌱',
     color:selColor?selColor.dataset.color:COLORS[0],
     desc:$('hbFDesc').value.trim(), category:$('hbFCategory').value.trim(),
-    freq, weekdays, interval:Math.max(1,parseInt($('hbFInterval').value,10)||1),
+    freq, weekdays,
+    everyNWeeks:Math.max(1,parseInt($('hbFEveryNWeeks').value,10)||2),
+    interval:Math.max(1,parseInt($('hbFInterval').value,10)||1),
     times:Math.max(1,parseInt($('hbFTimes').value,10)||1),
     reminder:$('hbFReminder').value||'', start:$('hbFStart').value||(render.month||curMonth())+'-01'
   };
@@ -382,12 +422,12 @@ function openBatch(){
 }
 /* ---------- 接口 ---------- */
 function exportRows(){
-  const head=['习惯','图标','颜色','描述','分类','频率','打卡日期','间隔天数','每天次数','提醒时间','开始日期','累计天数','累计次数','打卡明细'];
+  const head=['习惯','图标','颜色','描述','分类','频率','打卡日期','间隔天数','每天次数','提醒时间','开始日期','累计天数','累计次数','打卡明细','间隔周数'];
   const rows=DATA.habits.map(h=>[h.name,h.emoji||'',h.color||'',h.desc||'',h.category||'',
-    {daily:'每天',weekly:'每周',interval:'间隔天数'}[h.freq]||'每天',
+    {daily:'每天',weekly:'每周',everyNWeeks:'每N周',interval:'间隔天数'}[h.freq]||'每天',
     (h.weekdays||[]).map(w=>WEEK[w]).join(''),h.interval||1,h.times||1,h.reminder||'',h.start||'',
-    totalDays(h),(h.checks||[]).length,(h.checks||[]).join(' ')]);
-  return [['习惯打卡',head,rows,[14,8,10,24,14,10,14,10,10,12,14,10,10,40]]];
+    totalDays(h),(h.checks||[]).length,(h.checks||[]).join(' '),h.everyNWeeks||2]);
+  return [['习惯打卡',head,rows,[14,8,10,24,14,10,14,10,10,12,14,10,10,40,10]]];
 }
 function importFromRows(wb){
   if(!wb.Sheets['习惯打卡']) return false;
@@ -395,10 +435,11 @@ function importFromRows(wb){
   const S=r=>String(r==null?'':r).trim();
   DATA.habits=rows.map(r=>{
     const fr=S(r[5]);
-    const freq=fr.indexOf('每周')>=0?'weekly':fr.indexOf('间隔')>=0?'interval':'daily';
+    const freq=fr.indexOf('每N周')>=0?'everyNWeeks':fr.indexOf('每周')>=0?'weekly':fr.indexOf('间隔')>=0?'interval':'daily';
     const weekdays=S(r[6]).split('').map(ch=>WEEK.indexOf(ch)).filter(w=>w>=0);
     return {id:bid(),name:S(r[0]),emoji:S(r[1])||'🌱',color:S(r[2])||COLORS[0],desc:S(r[3]),category:S(r[4]),freq,
       weekdays:weekdays.length?weekdays:[1,2,3,4,5,6,0],interval:parseInt(S(r[7]),10)||1,times:parseInt(S(r[8]),10)||1,
+      everyNWeeks:parseInt(S(r[14]),10)||2,
       reminder:S(r[9]),start:S(r[10])||curMonth()+'-01',checks:S(r[13]).split(/\s+/).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x))};
   });
   DATA.categories=[]; DATA.habits.forEach(h=>{ if(h.category&&DATA.categories.indexOf(h.category)<0) DATA.categories.push(h.category); });
