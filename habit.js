@@ -31,7 +31,7 @@ function load(){
   return s;
 }
 function save(d){ localStorage.setItem(KEY,JSON.stringify(d||DATA)); }
-function normalize(d){ d.habits=(d.habits||[]).map(h=>Object.assign({color:COLORS[0],desc:'',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,everyNWeeks:2,times:1,reminder:'',start:curMonth()+'-01',checks:[]},h)); d.categories=d.categories||[]; return d; }
+function normalize(d){ d.habits=(d.habits||[]).map(h=>Object.assign({color:COLORS[0],desc:'',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,everyNWeeks:2,times:1,reminder:'',start:curMonth()+'-01',carryOver:false,checks:[]},h)); d.categories=d.categories||[]; return d; }
 function seed(){ return {habits:[],categories:[]}; }
 function dateAdd(s,n){ const d=new Date(s+'T00:00:00'); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function daysInMonth(ym){ const [y,m]=ym.split('-').map(Number); return new Date(y,m,0).getDate(); }
@@ -92,11 +92,14 @@ function monthRate(h,ym){
 }
 /* 习惯在某月是否显示：默认按月结束，仅当「前一个月」完成率<80% 时延续到本月。
    规则逐月链式判断：从开始月起，每月若达标(>=80%)则在此月结束、其后不再显示；
-   未达标则带到下月继续。开始月之前不显示。 */
+   未达标则带到下月继续。开始月之前不显示。
+   手动延续开关 carryOver：一旦开启，则该习惯无视达标(>=80%)规则，逐月一直延续显示。 */
 function visibleInMonth(h,ym){
   const startYM=(h.start||'').slice(0,7);
   if(!startYM || ym<startYM) return false;
   if(ym===startYM) return true; // 开始月必显示
+  // 手动延续：达标也继续显示，直接放行
+  if(h.carryOver) return true;
   // 从开始月逐月推进到 ym-1：某月达标则习惯结束，其后月份都不显示
   let m=startYM, guard=0;
   while(m<ym && guard++<240){
@@ -237,7 +240,7 @@ function habitHtml(h,ym){
       </div>
       ${h.desc?`<div class="hab-desc">${esc(h.desc)}</div>`:''}
       <div class="hab-meta">实际打卡 <b>${rs.actual}</b> 天 / 应打卡 <b>${rs.should}</b> 天 · ${freqTxt}${weekTxt}</div>
-      <div class="hab-sub">${h.reminder?'🔔 提醒 '+esc(h.reminder):'🔔 未设提醒'}${h.category?' · 📁 '+esc(h.category):''}</div>
+      <div class="hab-sub">${h.reminder?'🔔 提醒 '+esc(h.reminder):'🔔 未设提醒'}${h.category?' · 📁 '+esc(h.category):''}${h.carryOver?' · 🔁 延续下月':''}</div>
       ${gridHtml(h,ym)}
       <div class="hab-card-foot">${btn}</div>
     </div>`;
@@ -318,6 +321,7 @@ function ensureOverlay(){
         <div class="field"><label>每天打卡次数</label><input type="number" id="hbFTimes" min="1" value="1" inputmode="numeric"></div>
         <div class="field"><label>提醒时间 <span class="unit">选填，仅作记录显示</span></label><input type="time" id="hbFReminder"></div>
         <div class="field"><label>开始日期</label><input type="text" id="hbFStart" class="date-wheel-trigger" readonly placeholder="点击选择年月日"><input type="hidden" id="hbFStart_val"></div>
+        <div class="field"><label class="hb-carry-label"><input type="checkbox" id="hbFCarryOver"><span>延续到下个月 <span class="unit">开启后，即使本月完成度达到 80%，下月也会继续显示</span></span></label></div>
         <div class="form-actions">
           <button type="button" class="btn ghost" id="hbFCancel">取消</button>
           <button type="button" class="btn solid" id="hbFSave">保存</button>
@@ -370,6 +374,7 @@ function openForm(id){
   $('hbFReminder').value=h?(h.reminder||''):'';
   $('hbFStart').value=h?(h.start||(render.month||curMonth())+'-01'):(render.month||curMonth())+'-01';
   $('hbFStart_val').value=$('hbFStart').value;
+  $('hbFCarryOver').checked=!!(h&&h.carryOver);
   syncFreq();
   $('hbOverlay').hidden=false;
 }
@@ -388,7 +393,8 @@ function saveForm(){
     everyNWeeks:Math.max(1,parseInt($('hbFEveryNWeeks').value,10)||2),
     interval:Math.max(1,parseInt($('hbFInterval').value,10)||1),
     times:Math.max(1,parseInt($('hbFTimes').value,10)||1),
-    reminder:$('hbFReminder').value||'', start:$('hbFStart').value||(render.month||curMonth())+'-01'
+    reminder:$('hbFReminder').value||'', start:$('hbFStart').value||(render.month||curMonth())+'-01',
+    carryOver:!!($('hbFCarryOver')&&$('hbFCarryOver').checked)
   };
   if(obj.category && (DATA.categories||[]).indexOf(obj.category)<0) DATA.categories.push(obj.category);
   if(editing){ const h=DATA.habits.find(x=>x.id===editing); if(h) Object.assign(h,obj); toast('已更新'); }
@@ -415,19 +421,19 @@ function openBatch(){
     lines.forEach(l=>{
       const parts=l.split(/[,，\s]+/);
       const name=parts[0], emoji=parts[1]||'🌱';
-      DATA.habits.push({id:bid(),name,emoji,color:COLORS[DATA.habits.length%COLORS.length],desc:'',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,times:1,reminder:'',start:(render.month||curMonth())+'-01',checks:[]});
+      DATA.habits.push({id:bid(),name,emoji,color:COLORS[DATA.habits.length%COLORS.length],desc:'',category:'',freq:'daily',weekdays:[1,2,3,4,5,6,0],interval:1,times:1,reminder:'',start:(render.month||curMonth())+'-01',carryOver:false,checks:[]});
     });
     save(); close(); render(); toast('已导入 '+lines.length+' 个习惯');
   });
 }
 /* ---------- 接口 ---------- */
 function exportRows(){
-  const head=['习惯','图标','颜色','描述','分类','频率','打卡日期','间隔天数','每天次数','提醒时间','开始日期','累计天数','累计次数','打卡明细','间隔周数'];
+  const head=['习惯','图标','颜色','描述','分类','频率','打卡日期','间隔天数','每天次数','提醒时间','开始日期','累计天数','累计次数','打卡明细','间隔周数','延续下月'];
   const rows=DATA.habits.map(h=>[h.name,h.emoji||'',h.color||'',h.desc||'',h.category||'',
     {daily:'每天',weekly:'每周',everyNWeeks:'每N周',interval:'间隔天数'}[h.freq]||'每天',
     (h.weekdays||[]).map(w=>WEEK[w]).join(''),h.interval||1,h.times||1,h.reminder||'',h.start||'',
-    totalDays(h),(h.checks||[]).length,(h.checks||[]).join(' '),h.everyNWeeks||2]);
-  return [['习惯打卡',head,rows,[14,8,10,24,14,10,14,10,10,12,14,10,10,40,10]]];
+    totalDays(h),(h.checks||[]).length,(h.checks||[]).join(' '),h.everyNWeeks||2,h.carryOver?'是':'否']);
+  return [['习惯打卡',head,rows,[14,8,10,24,14,10,14,10,10,12,14,10,10,40,10,10]]];
 }
 function importFromRows(wb){
   if(!wb.Sheets['习惯打卡']) return false;
@@ -440,6 +446,7 @@ function importFromRows(wb){
     return {id:bid(),name:S(r[0]),emoji:S(r[1])||'🌱',color:S(r[2])||COLORS[0],desc:S(r[3]),category:S(r[4]),freq,
       weekdays:weekdays.length?weekdays:[1,2,3,4,5,6,0],interval:parseInt(S(r[7]),10)||1,times:parseInt(S(r[8]),10)||1,
       everyNWeeks:parseInt(S(r[14]),10)||2,
+      carryOver:S(r[15])==='是',
       reminder:S(r[9]),start:S(r[10])||curMonth()+'-01',checks:S(r[13]).split(/\s+/).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x))};
   });
   DATA.categories=[]; DATA.habits.forEach(h=>{ if(h.category&&DATA.categories.indexOf(h.category)<0) DATA.categories.push(h.category); });
