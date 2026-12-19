@@ -40,8 +40,10 @@ function monthLabel(ym){ const [y,m]=ym.split('-').map(Number); return y+'年'+m
 function checked(h,d){ return (h.checks||[]).indexOf(d)>=0; }
 function checkedCount(h,d){ return (h.checks||[]).filter(x=>x===d).length; }
 
-/* 判断某天是否是该习惯「应打卡日」（沿用频率规则） */
+/* 判断某天是否是该习惯「应打卡日」（沿用频率规则）
+   开始日期之前不安排打卡——格子与统计都从开始日期第一天起算 */
 function activeOn(h,d){
+  if(h.start && d<h.start) return false;
   const day=new Date(d+'T00:00:00').getDay();
   if(h.freq==='weekly'){ return (h.weekdays||[]).indexOf(day)>=0; }
   if(h.freq==='interval'){
@@ -64,6 +66,26 @@ function monthChecks(h,ym){
   const uniq={}, dates=(h.checks||[]).filter(d=>d.startsWith(ym));
   dates.forEach(d=>uniq[d]=1);
   return {days:Object.keys(uniq).sort(), count:dates.length};
+}
+/* 从开始日期到指定月份月末的累计统计（口径一致：同一区间）
+   应打卡天数：按频率/周期计算；实际打卡天数：实际打卡的去重天数 */
+function rangeStats(h,ym){
+  const start=h.start||ym+'-01';
+  const end=ym+'-'+String(daysInMonth(ym)).padStart(2,'0');
+  // 打卡区间起点取习惯开始日期所在月（含）；若查看月份早于开始月，则无应打卡
+  let should=0;
+  // 从开始日期逐日推到本月末，按周期累计应打卡日
+  if(start<=end){
+    let d=start, guard=0;
+    while(d<=end && guard++<40000){
+      if(activeOn(h,d)) should++;
+      d=dateAdd(d,1);
+    }
+  }
+  const uniq={};
+  (h.checks||[]).forEach(d=>{ if(d>=start && d<=end) uniq[d]=1; });
+  const actual=Object.keys(uniq).length;
+  return {should,actual};
 }
 /* 某月内的连续打卡天数（依据应打卡日往前数） */
 function streakInMonth(h,ym){
@@ -156,8 +178,9 @@ function gridHtml(h,ym){
   return `<div class="hab-grid">${cells.join('')}</div>`;
 }
 function habitHtml(h,ym){
-  const should=monthDates(h,ym), mc=monthChecks(h,ym);
+  const should=monthDates(h,ym);
   const shouldCount=should.length, doneCount=should.filter(d=>checked(h,d)).length;
+  const rs=rangeStats(h,ym);
   const todayInMonth=todayStr().startsWith(ym);
   const cntToday=todayInMonth?checkedCount(h,todayStr()):0;
   const times=Math.max(1,h.times||1);
@@ -178,10 +201,10 @@ function habitHtml(h,ym){
         <button class="hab-del" data-hab-del="${h.id}" aria-label="删除">×</button>
       </div>
       ${h.desc?`<div class="hab-desc">${esc(h.desc)}</div>`:''}
-      <div class="hab-meta">打卡 <b>${mc.days.length}</b> 天 / <b>${mc.count}</b> 次 · ${freqTxt}${weekTxt}</div>
+      <div class="hab-meta">实际打卡 <b>${rs.actual}</b> 天 / 应打卡 <b>${rs.should}</b> 天 · ${freqTxt}${weekTxt}</div>
       <div class="hab-sub">${h.reminder?'🔔 提醒 '+esc(h.reminder):'🔔 未设提醒'}${h.category?' · 📁 '+esc(h.category):''}</div>
       ${gridHtml(h,ym)}
-      <div class="hab-progress">本月应打卡 ${shouldCount} 天 · 已完成 ${doneCount} 天</div>
+      <div class="hab-progress">本月格子 ${shouldCount} 天 · 已打 ${doneCount} 天</div>
       <div class="hab-card-foot">${btn}</div>
     </div>`;
 }
