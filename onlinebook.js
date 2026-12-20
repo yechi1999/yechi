@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const KEY='onlinebook_shelf_v1';      // 我的书架：收藏/进度/书签/设置
-const CACHE_KEY='onlinebook_cache_v1';// 在线书目缓存（离线可浏览目录）
+const CACHE_KEY='onlinebook_cache_v2';// 在线书目缓存（离线可浏览目录）；v2：书库清空后作废旧缓存
 const CATALOG_URL='./library/catalog.json';
 const BOOK_URL=id=>'./library/books/'+id+'.json';
 
@@ -53,6 +53,17 @@ async function loadCatalog(force){
       }
     }catch(e){ /* 离线：用缓存 */ }
     ui.loading=false;
+  } else {
+    // 有缓存时也应联网核对版本，确保书库清空/更新能即时生效（尤其清空后 catalog 为空）
+    try{
+      const data=await fetchJSON(CATALOG_URL+'?t='+Date.now());
+      if(data && Array.isArray(data.books)){
+        // 线上版本比缓存新则采用（含空书库），避免旧缓存长期残留
+        if(!cache || (data.version||0)>=(cache.version||0)){
+          catalog=data.books; saveCacheCatalog(data); if(container) render();
+        }
+      }
+    }catch(e){ /* 离线：保留缓存 */ }
   }
   if(container) render();
 }
