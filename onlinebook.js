@@ -151,6 +151,7 @@ function storeView(){
     <option value="recent" ${ui.sort==='recent'?'selected':''}>最近读</option>
   </select></div>`;
   if(ui.loading && !catalog.length){ html+=emptyState('⏳','正在连接书库…'); }
+  else if(!catalog.length){ html+=emptyState('📚','书库暂时是空的','书单里的书多为版权书，暂无可收录的公版资源'); }
   else if(!list.length){ html+=emptyState('🔍','没找到相关书籍','换个关键词试试'); }
   else{
     html+='<div class="ob-grid">';
