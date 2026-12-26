@@ -1,7 +1,7 @@
-const CACHE = 'savings-workbench-v62';
+const CACHE = 'savings-workbench-v63';
 const ASSETS = [
   './','./index.html','./style.css','./app.js','./xlsx.full.min.js','./manifest.json',
-  './body.js','./fortune.js','./habit.js','./todo.js','./wish.js','./murmur.js','./coach.js','./monthly.js','./speech.js','./moodanalysis.js','./onlinebook.js','./wardrobe.js',
+  './body.js','./fortune.js','./habit.js','./todo.js','./wish.js','./murmur.js','./coach.js','./monthly.js','./speech.js','./moodanalysis.js','./wardrobe.js',
   './lunar.js','./countdown.js','./tesseract.min.js','./icon-192.png','./icon-512.png'
 ];
 
@@ -41,11 +41,6 @@ self.addEventListener('message', e=>{
 self.addEventListener('fetch', e=>{
   if(e.request.method!=='GET') return;
   const url=new URL(e.request.url);
-  // 在线书库数据：网络优先且不计入缓存（带时间戳参数，前端另有 localStorage 离线缓存）
-  if(url.pathname.indexOf('/library/')>=0){
-    e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));
-    return;
-  }
   // 代码/页面文件：网络优先，保证更新即时生效；只缓存成功响应，避免把 502 等错误页缓存导致白屏
   if(/\.(js|css|html)$/.test(url.pathname) || url.pathname.endsWith('/')){
     e.respondWith(
