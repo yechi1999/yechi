@@ -1,4 +1,4 @@
-const CACHE = 'savings-workbench-v60';
+const CACHE = 'savings-workbench-v61';
 const ASSETS = [
   './','./index.html','./style.css','./app.js','./xlsx.full.min.js','./manifest.json',
   './body.js','./fortune.js','./habit.js','./todo.js','./wish.js','./murmur.js','./coach.js','./monthly.js','./speech.js','./moodanalysis.js','./onlinebook.js',
@@ -7,7 +7,14 @@ const ASSETS = [
 
 self.addEventListener('install', e=>{
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS).catch(()=>{})));
+  e.waitUntil((async()=>{
+    const c=await caches.open(CACHE);
+    // 逐个缓存并单独重试，避免单个资源超时导致整批预缓存全部失败（白屏主因之一）
+    await Promise.all(ASSETS.map(async u=>{
+      try{ await c.add(u); }
+      catch(err){ try{ await c.add(u); }catch(err2){} }
+    }));
+  })());
 });
 
 self.addEventListener('activate', e=>{
@@ -39,22 +46,23 @@ self.addEventListener('fetch', e=>{
     e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));
     return;
   }
-  // 代码/页面文件：网络优先，保证更新即时生效
+  // 代码/页面文件：网络优先，保证更新即时生效；只缓存成功响应，避免把 502 等错误页缓存导致白屏
   if(/\.(js|css|html)$/.test(url.pathname) || url.pathname.endsWith('/')){
     e.respondWith(
       fetch(e.request).then(res=>{
-        const copy=res.clone();
-        caches.open(CACHE).then(c=>c.put(e.request,copy).catch(()=>{}));
+        if(res && res.ok){ const copy=res.clone(); caches.open(CACHE).then(c=>c.put(e.request,copy).catch(()=>{})); }
         return res;
-      }).catch(()=>caches.match(e.request))
+      }).catch(async()=>{
+        return (await caches.match(e.request))
+          || (e.request.mode==='navigate' ? ((await caches.match('./index.html'))||(await caches.match('./'))) : undefined);
+      })
     );
     return;
   }
   // 图片等资源：缓存优先
   e.respondWith(
     caches.match(e.request).then(hit=>hit||fetch(e.request).then(res=>{
-      const copy=res.clone();
-      caches.open(CACHE).then(c=>c.put(e.request,copy).catch(()=>{}));
+      if(res && res.ok){ const copy=res.clone(); caches.open(CACHE).then(c=>c.put(e.request,copy).catch(()=>{})); }
       return res;
     }).catch(()=>hit))
   );
