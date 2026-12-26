@@ -54,9 +54,13 @@ function compressImg(file,maxEdge,quality){
     fr.readAsDataURL(file);
   });
 }
-function filePicker(cb){
-  const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*';
-  inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(f) cb(f); };
+/* 使用页面内持久存在的 file input（真机必须挂载在 DOM 中，动态游离节点在 iOS/微信/WebView 会被拦截）。
+   camera=true 时走 capture="environment" 直接调起相机。 */
+function filePicker(cb,camera){
+  const inp=$(camera?'wdCameraInput':'wdFileInput');
+  if(!inp){ toast('图片选择器未就绪'); return; }
+  inp.value='';
+  inp.onchange=()=>{ const f=inp.files&&inp.files[0]; inp.onchange=null; if(f) cb(f); };
   inp.click();
 }
 
@@ -201,7 +205,7 @@ function ensureItemOverlay(){
       <div class="sheet-handle"></div>
       <div class="sheet-head"><h2 id="wdItemTitle">录入单品</h2><button class="icon-btn close" id="wdItemClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="record-form">
-        <div class="wd-form-img" id="wdFormImgWrap"><img id="wdFormImg" alt="" hidden><button type="button" class="wd-img-btn" id="wdFormImgBtn">📷 上传单品图</button></div>
+        <div class="wd-form-img" id="wdFormImgWrap"><img id="wdFormImg" alt="" hidden><div class="wd-img-acts"><button type="button" class="wd-img-btn" id="wdFormCamBtn">📷 拍照</button><button type="button" class="wd-img-btn" id="wdFormImgBtn">🖼️ 选照片</button></div></div>
         <div class="field"><label>品类 <span class="req">*</span></label><select id="wdICat">${CATS.map(c=>`<option value="${c.id}">${c.icon} ${c.name}</option>`).join('')}</select></div>
         <div class="field"><label>名称</label><input type="text" id="wdIName" placeholder="如：白色针织开衫" maxlength="40"></div>
         <div class="field"><label>颜色</label><select id="wdIColor"><option value="">未选</option>${COLORS.map(c=>`<option value="${c}">${c}</option>`).join('')}</select></div>
@@ -218,14 +222,16 @@ function ensureItemOverlay(){
   document.body.appendChild(div);
   $('wdItemClose').onclick=closeItemForm; $('wdICancel').onclick=closeItemForm;
   div.addEventListener('click',e=>{ if(e.target===div) closeItemForm(); });
-  $('wdFormImgBtn').onclick=()=>filePicker(f=>compressImg(f,700,.72).then(d=>{ pendingItemImg=d; previewItemImg(d); }).catch(()=>toast('图片处理失败')));
+  const pickItem=f=>compressImg(f,700,.72).then(d=>{ pendingItemImg=d; previewItemImg(d); }).catch(()=>toast('图片处理失败'));
+  $('wdFormCamBtn').onclick=()=>filePicker(pickItem,true);
+  $('wdFormImgBtn').onclick=()=>filePicker(pickItem,false);
   $('wdISave').onclick=saveItemForm; $('wdIDelete').onclick=deleteItemForm;
 }
 let editingItem=null, pendingItemImg='';
 function previewItemImg(d){
   const img=$('wdFormImg');
-  if(d){ img.src=d; img.hidden=false; $('wdFormImgBtn').textContent='🔄 更换图片'; }
-  else { img.src=''; img.hidden=true; $('wdFormImgBtn').textContent='📷 上传单品图'; }
+  if(d){ img.src=d; img.hidden=false; }
+  else { img.src=''; img.hidden=true; }
 }
 function openItemForm(id){
   ensureItemOverlay();
@@ -268,7 +274,8 @@ function ensureSplitOverlay(){
       <div class="wd-split-body">
         <div class="wd-split-tip">① 选照片 → ② 在照片上按住拖动框出每件单品 → ③ 点框改品类/名称 → ④ 拆出入库</div>
         <div class="wd-split-row">
-          <button type="button" class="wd-btn" id="wdSpPick">🖼️ 选择全身照</button>
+          <button type="button" class="wd-btn" id="wdSpCam">📷 拍照</button>
+          <button type="button" class="wd-btn" id="wdSpPick">🖼️ 选全身照</button>
           <select id="wdSpCat" class="wd-split-cat">
             <option value="auto">🤖 按位置智能判断品类</option>
             ${CATS.map(c=>`<option value="${c.id}">${c.icon} 指定为${c.name}</option>`).join('')}
@@ -288,10 +295,12 @@ function ensureSplitOverlay(){
   document.body.appendChild(div);
   $('wdSpClose').onclick=closeSplit; $('wdSpCancel').onclick=closeSplit;
   div.addEventListener('click',e=>{ if(e.target===div) closeSplit(); });
-  $('wdSpPick').onclick=()=>filePicker(f=>compressImg(f,1000,.72).then(d=>{
+  const pickSplit=f=>compressImg(f,1000,.72).then(d=>{
     ui.splitSrc=d; const img=$('wdSpImg'); img.src=d;
     $('wdSpStage').hidden=false; ui.splitBoxes=[]; renderSplitBoxes();
-  }).catch(()=>toast('图片处理失败')));
+  }).catch(()=>toast('图片处理失败'));
+  $('wdSpCam').onclick=()=>filePicker(pickSplit,true);
+  $('wdSpPick').onclick=()=>filePicker(pickSplit,false);
   $('wdSpSave').onclick=saveSplit;
   bindSplitStage();
 }
@@ -508,7 +517,7 @@ function ensureDiaryOverlay(){
       <div class="record-form">
         <div class="field"><label>日期</label><input type="text" id="wdDyDate" class="date-wheel-trigger" readonly placeholder="点击选择年月日"><input type="hidden" id="wdDyDate_val"></div>
         <div class="field"><label>关联搭配</label><select id="wdDyOutfit"><option value="">不关联</option></select></div>
-        <div class="wd-form-img" id="wdDyImgWrap"><img id="wdDyImg" alt="" hidden><button type="button" class="wd-img-btn" id="wdDyImgBtn">📷 上传今日穿搭照</button></div>
+        <div class="wd-form-img" id="wdDyImgWrap"><img id="wdDyImg" alt="" hidden><div class="wd-img-acts"><button type="button" class="wd-img-btn" id="wdDyCamBtn">📷 拍照</button><button type="button" class="wd-img-btn" id="wdDyImgBtn">🖼️ 选照片</button></div></div>
         <div class="field"><label>备注</label><input type="text" id="wdDyNote" placeholder="如： comfort day" maxlength="80"></div>
         <div class="form-actions">
           <button type="button" class="btn danger" id="wdDyDelete" hidden>删除</button>
@@ -520,11 +529,13 @@ function ensureDiaryOverlay(){
   document.body.appendChild(div);
   $('wdDyClose').onclick=closeDiaryForm; $('wdDyCancel').onclick=closeDiaryForm;
   div.addEventListener('click',e=>{ if(e.target===div) closeDiaryForm(); });
-  $('wdDyImgBtn').onclick=()=>filePicker(f=>compressImg(f,1000,.68).then(d=>{ pendingDiaryImg=d; previewDiaryImg(d); }).catch(()=>toast('图片处理失败')));
+  const pickDiary=f=>compressImg(f,1000,.68).then(d=>{ pendingDiaryImg=d; previewDiaryImg(d); }).catch(()=>toast('图片处理失败'));
+  $('wdDyCamBtn').onclick=()=>filePicker(pickDiary,true);
+  $('wdDyImgBtn').onclick=()=>filePicker(pickDiary,false);
   $('wdDySave').onclick=saveDiaryForm; $('wdDyDelete').onclick=deleteDiaryForm;
 }
 let editingDiary=null, pendingDiaryImg='';
-function previewDiaryImg(d){ const img=$('wdDyImg'); if(d){ img.src=d; img.hidden=false; $('wdDyImgBtn').textContent='🔄 更换照片'; } else { img.src=''; img.hidden=true; $('wdDyImgBtn').textContent='📷 上传今日穿搭照'; } }
+function previewDiaryImg(d){ const img=$('wdDyImg'); if(d){ img.src=d; img.hidden=false; } else { img.src=''; img.hidden=true; } }
 function openDiaryForm(id){
   ensureDiaryOverlay();
   editingDiary=id||null; const d=id?DATA.diary.find(x=>x.id===id):null;
