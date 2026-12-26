@@ -228,8 +228,7 @@ const NAV = [
   {id:'murmur', name:'自言自语', icon:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5zM8 10h8M8 13h5"/></svg>'},
   {id:'countdown', name:'倒计时', icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>'},
   {id:'savings', name:'存款', icon:'<svg viewBox="0 0 24 24"><path d="M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM3 7l2-3h14l2 3M9 13h6"/></svg>'},
-  {id:'expense', name:'花销', icon:'<svg viewBox="0 0 24 24"><path d="M12 3v18M8 7h7a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h7"/></svg>'},
-  {id:'wardrobe', name:'衣橱', icon:'<svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0M4 9h16l-1 11H5L4 9zM9 9v11M15 9v11"/></svg>'}
+  {id:'expense', name:'花销', icon:'<svg viewBox="0 0 24 24"><path d="M12 3v18M8 7h7a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h7"/></svg>'}
 ];
 const MONEY_VISIBLE_KEY='money_visible_v1';
 function moneyVisible(){ return localStorage.getItem(MONEY_VISIBLE_KEY)!=='0'; }
@@ -397,10 +396,6 @@ function render(){
   else if(view==='fitness'){
     stage.innerHTML = `<div id="fitnessPanel"></div>`;
     if(window.BodyModule) window.BodyModule.renderFitness($('fitnessPanel'));
-  }
-  else if(view==='wardrobe'){
-    stage.innerHTML = `<div id="wardrobePanel"></div>`;
-    if(window.WardrobeModule) window.WardrobeModule.renderInto($('wardrobePanel'));
   }
 }
 
@@ -1213,7 +1208,6 @@ $('setClearCur').addEventListener('click',()=>{
   }
   else if(view==='countdown' && window.CountdownModule){ window.CountdownModule.clearAll(); }
   else if(view==='murmur' && window.MurmurModule){ window.MurmurModule.clearAll(); }
-  else if(view==='wardrobe' && window.WardrobeModule){ window.WardrobeModule.clearAll(); }
   else toast('总览页无需清空');
 });
 
@@ -1239,8 +1233,6 @@ function exportAll(){
   if(window.CountdownModule) window.CountdownModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
   // 自言自语
   if(window.MurmurModule) window.MurmurModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
-  // 衣橱（单品/搭配/日记/图片分片）
-  if(window.WardrobeModule) window.WardrobeModule.exportRows().forEach(arr=>add(arr[0],[arr[1]].concat(arr[2]),arr[3]));
   XLSX.writeFile(wb,'我的工作台_'+todayStr()+'.xlsx');
   toast('已导出 '+wb.SheetNames.length+' 张表');
 }
@@ -1282,8 +1274,6 @@ $('fileInput').addEventListener('change',e=>{
       if(window.CountdownModule) window.CountdownModule.importFromRows(wb);
       // 自言自语
       if(window.MurmurModule) window.MurmurModule.importFromRows(wb);
-      // 衣橱
-      if(window.WardrobeModule) window.WardrobeModule.importFromRows(wb);
       ledgerRecords=loadLedger();
       $('settingsOverlay').hidden=true;
       render(); toast('导入完成');
