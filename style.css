@@ -746,6 +746,19 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .msp-row-edit:active,.msp-row-del:active{background:var(--surface-2)}
 .msp-empty{font-size:12px;color:var(--ink-3);text-align:center;padding:18px 0}
 
+/* ============ 每月实存 · 多 Tab / 税前税后工资 ============ */
+.msp-tabs{display:flex;gap:8px;margin-bottom:14px}
+.msp-tab{flex:1;font-size:12.5px;font-weight:700;padding:9px 6px;border-radius:9px;background:var(--surface-2);color:var(--ink-2);border:2px solid var(--ink);box-shadow:var(--px-shadow-sm);text-align:center;white-space:nowrap}
+.msp-tab.active{background:var(--brand);color:#fff}
+.msp-tab:active{transform:translate(2px,2px);box-shadow:none}
+.msp-sal-year-val{min-width:112px;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.msp-sal-year-val b{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.msp-sal-year-val em{font-style:normal;font-size:10px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.msp-sal-title em{display:block;margin-left:0;margin-top:3px;font-size:10.5px}
+.msp-sal-row .msp-month-main b{color:var(--brand)}
+.msp-sal-row .msp-month-main em{font-size:10.5px;white-space:normal;line-height:1.45}
+.msp-sal-note{font-size:10.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 /* ============ 黄金自动计价 ============ */
 .gold-auto-hint{font-size:11px;color:var(--brand);background:var(--brand-soft);border-radius:8px;padding:6px 10px;margin-top:7px;line-height:1.4}
 .field input[readonly]{background:var(--brand-soft);color:var(--brand);font-weight:700;cursor:default}
