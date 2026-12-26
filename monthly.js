@@ -100,7 +100,6 @@ function savingsHtml(){
 function salaryHtml(){
   const ys=salYears();
   if(!ys.includes(ui.salaryYear)) ui.salaryYear=ys[0]||thisYear();
-  const tot=salGrandTot();
   const max=Math.max.apply(null,ys.map(y=>salYearTot(y).net).concat([1]));
   const rows=DATA.salary.filter(r=>r.year===ui.salaryYear).sort((a,b)=>a.month-b.month);
   const yTot=salYearTot(ui.salaryYear);
@@ -111,9 +110,9 @@ function salaryHtml(){
         <span class="msp-head-note">按年/月记录工资与到手</span>
       </div>
       <div class="msp-hero">
-        <div class="msp-hero-label">累计到手工资（税后）</div>
-        <div class="msp-hero-amount">${fmt(tot.net)}</div>
-        <div class="msp-hero-sub">税前 ${fmt(tot.gross)} · 扣除 ${fmt(tot.gross-tot.net)}</div>
+        <div class="msp-hero-label">${ui.salaryYear} 年到手工资（税后）</div>
+        <div class="msp-hero-amount">${fmt(yTot.net)}</div>
+        <div class="msp-hero-sub">税前 ${fmt(yTot.gross)} · 扣除 ${fmt(yTot.gross-yTot.net)}</div>
       </div>
       <div class="msp-sec-title"><span>每年统计</span><em>按税后到手</em></div>
       <div class="msp-years-sum">
