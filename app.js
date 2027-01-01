@@ -600,7 +600,7 @@ function viewHome(){
   const savings = loadDataByKey('savings_workbench_v1');
   const expense = loadDataByKey('expense_workbench_v1');
   const homeExtra=getSavingsExtra();
-  const totalSave = savings.reduce((s,r)=>s+(+r.amount||0),0)+homeExtra.gjj+homeExtra.ylj;
+  const totalSave = savings.reduce((s,r)=>s+(+r.amount||0),0)+homeExtra.gjj+homeExtra.bcgjj;
   const personal = savings.filter(r=>r.owner==='personal').reduce((s,r)=>s+(+r.amount||0),0);
   const family = savings.filter(r=>r.owner==='family').reduce((s,r)=>s+(+r.amount||0),0);
   const monthExp = expense.filter(r=>(r.date||'').startsWith(todayStr().slice(0,7))).reduce((s,r)=>s+(+r.amount||0),0);
@@ -830,13 +830,19 @@ function queryOk(r){
   return hay.includes(q);
 }
 const SAVINGS_EXTRA_KEY='savings_extra_v1';
-function getSavingsExtra(){ try{ const d=JSON.parse(localStorage.getItem(SAVINGS_EXTRA_KEY))||{}; return {gjj:+d.gjj||0, ylj:+d.ylj||0}; }catch(e){ return {gjj:0,ylj:0}; } }
+function getSavingsExtra(){
+  try{
+    const d=JSON.parse(localStorage.getItem(SAVINGS_EXTRA_KEY))||{};
+    // 兼容旧版 ylj（原「养老金」）字段，原金额平移到「补充公积金」
+    return {gjj:+d.gjj||0, bcgjj:+(d.bcgjj!==undefined?d.bcgjj:d.ylj)||0};
+  }catch(e){ return {gjj:0,bcgjj:0}; }
+}
 function setSavingsExtra(v){ localStorage.setItem(SAVINGS_EXTRA_KEY,JSON.stringify(v)); }
 function viewLedger(){
   const c=cfg();
-  const extra=ledgerId==='savings'?getSavingsExtra():{gjj:0,ylj:0};
+  const extra=ledgerId==='savings'?getSavingsExtra():{gjj:0,bcgjj:0};
   const baseTotal=ledgerRecords.reduce((s,r)=>s+(+r.amount||0),0);
-  const total=baseTotal+extra.gjj+extra.ylj;
+  const total=baseTotal+extra.gjj+extra.bcgjj;
   const personal=ledgerRecords.filter(r=>r.owner==='personal').reduce((s,r)=>s+(+r.amount||0),0);
   const family=ledgerRecords.filter(r=>r.owner==='family').reduce((s,r)=>s+(+r.amount||0),0);
   const now=new Date();
@@ -856,7 +862,7 @@ function viewLedger(){
       </div>
       ${ledgerId==='savings'?`<div class="summary-extra">
         <label class="extra-item"><span class="split-label">${CAT_ICON['公积金']||''} 公积金</span><input type="number" id="extraGjj" inputmode="decimal" step="0.01" min="0" value="${extra.gjj||''}" placeholder="0.00" title="点击填写，计入总存款"></label>
-        <label class="extra-item"><span class="split-label">${CAT_ICON['养老金']||''} 养老金</span><input type="number" id="extraYlj" inputmode="decimal" step="0.01" min="0" value="${extra.ylj||''}" placeholder="0.00" title="点击填写，计入总存款"></label>
+        <label class="extra-item"><span class="split-label">${CAT_ICON['公积金']||''} 补充公积金</span><input type="number" id="extraBcgjj" inputmode="decimal" step="0.01" min="0" value="${extra.bcgjj||''}" placeholder="0.00" title="点击填写，计入总存款"></label>
       </div>`:''}
     </div>
     ${ledgerId==='savings'?'<div id="monthlyPanel"></div>':''}
@@ -964,12 +970,12 @@ function renderLedgerList(){
 function bindLedger(){
   renderLedgerParts();
   if(ledgerId==='savings'){
-    ['extraGjj','extraYlj'].forEach(id=>{
+    ['extraGjj','extraBcgjj'].forEach(id=>{
       const el=$(id); if(!el) return;
       el.addEventListener('change',()=>{
         const v=parseFloat(el.value)||0;
         const cur=getSavingsExtra();
-        setSavingsExtra({gjj:id==='extraGjj'?v:cur.gjj, ylj:id==='extraYlj'?v:cur.ylj});
+        setSavingsExtra({gjj:id==='extraGjj'?v:cur.gjj, bcgjj:id==='extraBcgjj'?v:cur.bcgjj});
         render();
       });
     });
