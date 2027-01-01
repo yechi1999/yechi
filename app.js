@@ -202,7 +202,7 @@ const LEDGERS = {
     fields:[
       {id:'merchant',label:'商家 / 对象',type:'text',ph:'如：超市、滴滴、房东'},
       {id:'payMethod',label:'支付方式',type:'select',options:['微信','支付宝','银行卡','现金','其他']},
-      {id:'date',label:'花销日期',type:'date'}
+      {id:'date',label:'花销日期',type:'date',defaultToday:true}
     ]
   }
 };
@@ -1109,7 +1109,8 @@ function openForm(id){
   $('fNote').placeholder=c.notePh;
   buildDynamicFields();
   c.fields.forEach(f=>{
-    const v=r?(r[f.id]||''):'';
+    let v=r?(r[f.id]||''):'';
+    if(!r && f.defaultToday) v=todayStr();
     if(f.type==='date'){ $(f.id).value=v; $(f.id+'_val').value=v; }
     else $(f.id).value=v;
   });
